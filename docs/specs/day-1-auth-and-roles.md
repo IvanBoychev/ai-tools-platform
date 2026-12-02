@@ -58,9 +58,9 @@ Verify: `docker compose exec backend php artisan db:seed` twice in a row → sti
   ```
   FRONTEND_URL=http://localhost:8200
   SANCTUM_STATEFUL_DOMAINS=localhost:8200
-  SESSION_DOMAIN=localhost
   ```
-  Add the same keys (with these values) to `backend/.env.example`.
+- Do not set `SESSION_DOMAIN` (leave the default `null`): a host-only cookie is already sent across ports on localhost.
+- Add the same two keys (with these values) to `backend/.env.example`.
 - CORS (publish `config/cors.php` if it doesn't exist): paths `api/*`, `sanctum/csrf-cookie`, `login`, `logout`; allowed origin from `FRONTEND_URL` only (no `*`); `supports_credentials => true`.
 
 Verify:
