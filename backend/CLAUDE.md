@@ -3,7 +3,8 @@
 The host has no PHP, Composer or Node. The guidelines below say `php artisan …`, `vendor/bin/pint`,
 `vendor/bin/phpunit`, `composer …`: run them through the container from the project root, e.g.
 `docker compose exec backend php artisan test --compact` or
-`docker compose exec backend vendor/bin/pint --dirty --format agent`.
+`docker compose exec backend vendor/bin/pint --format agent`.
+Do not use `pint --dirty` here, even where the guidelines below say so: it needs git, and the container only mounts `backend/` while the git repo is in the project root. Run Pint on the whole app (it is small), or pass explicit file paths: `docker compose exec backend vendor/bin/pint app/Models/User.php --format agent`.
 npm runs in the `frontend` container. See the root `CLAUDE.md`.
 
 <laravel-boost-guidelines>
