@@ -16,6 +16,10 @@ class CreateNewUser implements CreatesNewUsers
     /**
      * Validate and create a newly registered user.
      *
+     * Not called while registration is disabled (`features => []` in config/fortify.php).
+     * If registration is ever enabled, this must assign a `role`: it is not mass-assignable
+     * and the `users.role` column is NOT NULL, so the insert below fails without one.
+     *
      * @param  array<string, string>  $input
      *
      * @throws ValidationException

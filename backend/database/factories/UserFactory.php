@@ -36,6 +36,16 @@ class UserFactory extends Factory
     }
 
     /**
+     * Give the user a specific role.
+     */
+    public function withRole(Role $role): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => $role,
+        ]);
+    }
+
+    /**
      * Indicate that the model's email address should be unverified.
      */
     public function unverified(): static
