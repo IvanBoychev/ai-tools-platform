@@ -50,7 +50,46 @@ class CurrentUserControllerTest extends TestCase
         ]);
     }
 
-    public function test_does_not_expose_password_or_two_factor_fields(): void
+    #[DataProvider('secretFields')]
+    public function test_does_not_expose_the_secret_field(string $field): void
+    {
+        $user = $this->userWithTwoFactorSecrets();
+
+        $response = $this->actingAs($user)->getJson('/api/user');
+
+        $response->assertOk();
+        $response->assertJsonMissingPath($field);
+    }
+
+    public function test_response_body_does_not_contain_the_two_factor_secret_values(): void
+    {
+        $user = $this->userWithTwoFactorSecrets();
+
+        $response = $this->actingAs($user)->getJson('/api/user');
+
+        $response->assertOk();
+        $response->assertDontSee('plain-two-factor-secret');
+        $response->assertDontSee('plain-recovery-code');
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function secretFields(): array
+    {
+        return [
+            'password' => ['password'],
+            'remember_token' => ['remember_token'],
+            'two_factor_secret' => ['two_factor_secret'],
+            'two_factor_recovery_codes' => ['two_factor_recovery_codes'],
+            'two_factor_confirmed_at' => ['two_factor_confirmed_at'],
+        ];
+    }
+
+    /**
+     * A user whose two-factor columns are populated, so a leak would show up in the response.
+     */
+    private function userWithTwoFactorSecrets(): User
     {
         $user = User::factory()->create();
         $user->forceFill([
@@ -59,13 +98,6 @@ class CurrentUserControllerTest extends TestCase
             'two_factor_confirmed_at' => now(),
         ])->save();
 
-        $response = $this->actingAs($user)->getJson('/api/user');
-
-        $response->assertOk();
-        foreach (['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'] as $field) {
-            $response->assertJsonMissingPath($field);
-        }
-        $response->assertDontSee('plain-two-factor-secret');
-        $response->assertDontSee('plain-recovery-code');
+        return $user;
     }
 }
