@@ -38,6 +38,8 @@ services:
     environment:
       WATCHPACK_POLLING: "true"
       NEXT_TELEMETRY_DISABLED: "1"
+      # Laravel base URL for code running in the browser (not the Docker-internal http://nginx)
+      NEXT_PUBLIC_API_URL: http://localhost:8201
     ports:
       - "${FRONTEND_PORT:-8200}:3000"
     volumes:

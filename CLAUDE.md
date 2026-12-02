@@ -79,6 +79,7 @@ Laravel Boost (`laravel/boost`, a dev dependency) gives Claude Code Laravel-spec
 
 ## Working rules
 - **Never run `php`, `composer`, `npm`, `node` or `mysql` directly on the host.** The host has no PHP or Node; everything goes through `docker compose exec`.
+- API JSON is **flat, not wrapped in `data`**: `UserResource` sets `$wrap = null`, so `GET /api/user` returns `{ id, name, email, role: { value, label } }`. Don't assume Laravel's default `data` wrapper in the frontend; follow this convention for new resources.
 - Never commit `.env` files. Keep `.env.example` up to date.
 - Never hardcode passwords, keys or tokens in code.
 - Before changing `docker-compose.yml` or a Dockerfile, briefly explain why the change is needed.
