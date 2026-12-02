@@ -94,6 +94,7 @@ Users for pm, qa and designer will be added. Password: `password`, **local devel
 - `vendor/` and `node_modules/` live in Docker named volumes, not on the Windows disk (for performance).
 - Next.js dev server runs with `--webpack` + `WATCHPACK_POLLING=true`. Turbopack (the Next.js 16 default) does not detect file changes on Windows bind mounts. Do not remove `--webpack` from the compose command.
 - The root `.env` (Compose) and `backend/.env` (Laravel) both hold DB credentials and must stay in sync.
+- **Permission errors in `storage/` or `bootstrap/cache`** (e.g. HTTP 500, `tempnam(): file created in the system's temporary directory`): php-fpm runs as `www-data`, but `docker compose exec backend php artisan ...` runs as root, so files it creates (`storage/logs/laravel.log`, cache and compiled views) are root-owned and php-fpm cannot write them. Fix: `docker compose restart backend`. The entrypoint re-applies `chown`/`chmod` on every container start. Do not run php-fpm as root.
 
 ## Decision log
 - **Day 1:** custom Docker environment instead of the starter kit (fallback: switch to the starter kit if the infrastructure isn't running within ~3 hours).

@@ -8,4 +8,14 @@ if [ -f composer.json ] && [ ! -f vendor/autoload.php ]; then
   composer install --no-interaction --prefer-dist
 fi
 
+# php-fpm workers run as www-data, but artisan (docker compose exec) runs as root,
+# so files created in these folders end up root-owned and unwritable for php-fpm.
+# Re-apply ownership on every container start (restart backend to fix it again).
+for dir in storage bootstrap/cache; do
+  if [ -d "$dir" ]; then
+    chown -R www-data:www-data "$dir"
+    chmod -R ug+rwX "$dir"
+  fi
+done
+
 exec "$@"
