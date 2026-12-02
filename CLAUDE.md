@@ -6,7 +6,7 @@ Roles: owner, backend, frontend, pm, qa, designer.
 This is a learning project for the AI Vibecoding Academy. It is built incrementally, day by day. The environment is built from scratch (no starter kit).
 
 ## Status
-**Day 1: environment setup.**
+**Day 1: environment setup and Stage 2 (auth, roles, dashboard) are done.** Users log in from Next.js with the 6 seeded accounts, and the dashboard shows the name and role from the Laravel API. Spec: `docs/specs/day-1-auth-and-roles.md`.
 Sections marked *(planned)* do NOT exist in the code yet. Do not assume they exist; check the files before relying on them.
 Update this file whenever something planned becomes real.
 
@@ -15,7 +15,7 @@ Update this file whenever something planned becomes real.
 - **Frontend:** Next.js 16 + React + TypeScript (App Router), Node 24 → `frontend/`
 - **Database:** MySQL 8.4 (LTS)
 - **Cache / queue:** Redis 8
-- **Auth:** Laravel Sanctum *(planned; SPA cookie vs. token decided in Stage 2)*
+- **Auth:** Laravel Sanctum SPA (cookie) authentication + Laravel Fortify (headless: login/logout only). See "Auth flow".
 - **Infrastructure:** Docker Compose. Host: Windows, Docker Desktop with the WSL 2 backend.
 
 ## Structure
@@ -25,11 +25,19 @@ ai-tools-platform/
 │   ├── .claude/skills/     # Laravel Boost skills (committed)
 │   └── boost.json          # Laravel Boost settings
 ├── frontend/               # Next.js app (created by the bootstrap)
+│   ├── lib/api.ts          # fetch wrapper: credentials, CSRF cookie, typed 401/422/429 errors
+│   ├── lib/types.ts        # shapes of the Laravel API JSON (User, RoleValue)
+│   └── app/
+│       ├── auth-provider.tsx   # useAuth(): status, user, refresh, logout (in memory only)
+│       ├── ui/                 # header (name, ID, clock, Вход/Изход), clock
+│       ├── login/              # page.tsx (Server Component, metadata) + login-form.tsx (client)
+│       └── dashboard/          # greeting + role-based placeholder buttons (role-actions.ts)
 ├── docker/
 │   ├── php/Dockerfile      # PHP-FPM image for Laravel
 │   ├── php/entrypoint.sh   # runs composer install if vendor/ is empty; re-applies storage/ and bootstrap/cache permissions
 │   └── nginx/default.conf  # Nginx → PHP-FPM
 ├── docs/setup/day-1-bootstrap.md  # one-time setup steps
+├── docs/specs/             # feature specs (day-1-auth-and-roles.md)
 ├── docker-compose.yml
 ├── .mcp.json               # Claude Code MCP servers (Laravel Boost, run via the backend container)
 ├── .env.example            # docker compose variables (copy to .env)
@@ -85,19 +93,33 @@ Laravel Boost (`laravel/boost`, a dev dependency) gives Claude Code Laravel-spec
 - Before changing `docker-compose.yml` or a Dockerfile, briefly explain why the change is needed.
 - Work in small steps. After each step, give a command to verify it and the expected result.
 - The developer is a junior who is learning: briefly explain what you are doing and why.
-- Everything is in **English**: communication with the developer and everything written to files (code, comments, docs, file and variable names, commit messages).
+- Everything is in **English**: communication with the developer and everything written to files (code, comments, docs, file and variable names, commit messages). **Exception: user-facing UI text is in Bulgarian** (labels, buttons, error messages, page titles). Code, comments and identifiers stay in English.
+- `cacheComponents: true` is on in `next.config.ts`: Next.js hides visited pages with React `<Activity>` instead of unmounting them, so client state (typed form values, open menus) survives navigation. Reset transient state explicitly (see `form.reset()` in `login-form.tsx`).
 - When unsure about a version or an API, check the official documentation instead of guessing.
 
-## Roles and test users *(planned)*
-Roles: `owner`, `backend`, `frontend`, `pm`, `qa`, `designer`.
+## Roles and test users
+One role per user: a `role` column cast to the backed enum `App\Enums\Role` (`owner`, `backend`, `frontend`, `pm`, `qa`, `designer`). `role` is not mass-assignable. Seeded by `UserSeeder` (idempotent, refuses to run in production).
 
 | Name | Role | Email |
 |---|---|---|
-| Ivan Ivanov | owner | ivan@admin.local |
-| Elena Petrova | frontend | elena@frontend.local |
-| Petar Georgiev | backend | petar@backend.local |
+| Иван Иванов | owner | ivan@admin.local |
+| Елена Петрова | frontend | elena@frontend.local |
+| Петър Георгиев | backend | petar@backend.local |
+| Мария Димитрова | pm | maria@pm.local |
+| Георги Николов | qa | georgi@qa.local |
+| Николета Стоянова | designer | nikoleta@designer.local |
 
-Users for pm, qa and designer will be added. Password: `password`, **local development only**.
+Password for all: `password`, **local development only**.
+
+## Auth flow
+Sanctum SPA (cookie) authentication with headless Fortify. The session lives in an HttpOnly cookie that JavaScript cannot read; no tokens or user data go to localStorage.
+1. The browser calls `GET {NEXT_PUBLIC_API_URL}/sanctum/csrf-cookie` (`NEXT_PUBLIC_API_URL=http://localhost:8201`, set in `docker-compose.yml`). Laravel sets the `XSRF-TOKEN` and session cookies.
+2. `lib/api.ts` sends every non-GET request with `credentials: "include"` and the header `X-XSRF-TOKEN` (the URL-decoded cookie value). On a 419 (stale token, e.g. the session was deleted) it fetches a fresh cookie and retries once.
+3. `POST /login` (Fortify; limited to 5 attempts per minute per email + IP) → 200, or 422 for wrong credentials (the same answer for an unknown email), or 429 with `Retry-After`.
+4. `GET /api/user` returns the current user (401 when logged out). `AuthProvider` calls it on load and keeps the result in memory.
+5. `POST /logout` ends the session (204).
+
+Frontend route guards (the `/dashboard` redirect to `/login`) are for UX only; the backend is the security boundary. There is no `proxy.ts` on purpose: Laravel also sets a session cookie for guests, so a cookie check in the proxy could not tell logged-in from logged-out.
 
 ## Windows notes
 - The project path contains a space (`D:\Web Dev\ai-tools-platform`). Always quote paths in shell commands.
@@ -118,3 +140,8 @@ Users for pm, qa and designer will be added. Password: `password`, **local devel
 - **Day 1:** Laravel Boost MCP runs via `docker compose exec -T backend` from a root `.mcp.json` (the host has no PHP). The Boost Tailwind skill was dropped because the UI is Next.js, not Blade.
 - **Day 1:** CORS keeps a single fixed `allowed_origins` entry (`FRONTEND_URL`) instead of a regex pattern (rejected because a badly anchored pattern is a common CORS hole): the library then always sends that origin, even for a foreign `Origin`, and the browser blocks the mismatch; with several origins it switches to echo mode with `Vary: Origin` by itself.
 - **Day 1:** Fortify runs headless (`views => false`, `features => []`): only `POST /login` and `POST /logout` are active, and registration is disabled. Its two-factor and passkeys migrations are kept (nullable columns / an unused table, standard and possibly useful later) and the published `app/Actions/Fortify` classes stay because `FortifyServiceProvider` references them. `laravel/passkeys` is pre-1.0 (0.3.0): fine while the feature is off, but check its stability before enabling passkeys.
+- **Day 1:** Auth is Sanctum SPA (cookie) authentication + headless Fortify, not API tokens. The session sits in an HttpOnly cookie that XSS cannot steal (unlike a token in localStorage), CSRF is handled by the `XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header, and `localhost:8200` and `localhost:8201` are the same site (cookies ignore ports). Registration is disabled: accounts come from seeding.
+- **Day 1:** One role per user: a `role` string column cast to the backed enum `App\Enums\Role`, with a `label()` for display. Simple now; if users ever need several roles, this becomes a separate table.
+- **Day 1:** The UI is in Bulgarian; code, comments and identifiers stay in English.
+- **Day 1:** The dashboard greeting is „Здравей, {name}!“ because it is gender-neutral; „Добре дошъл/дошла“ would need the user's gender.
+- **Day 1:** CORS `max_age` is 0, so the browser sends a preflight `OPTIONS` before every credentialed POST. Raising it (e.g. 600) is a possible later optimization, not a security issue.
