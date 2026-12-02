@@ -20,6 +20,12 @@ export default function Header() {
           <Clock />
           {status === "authenticated" && user && (
             <>
+              <Link
+                href="/dashboard"
+                className="text-sm font-medium hover:underline"
+              >
+                Табло
+              </Link>
               <span className="text-sm text-zinc-700 dark:text-zinc-300">
                 {user.name}{" "}
                 <span className="text-zinc-500 dark:text-zinc-400">
