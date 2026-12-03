@@ -1,104 +1,62 @@
 # AI Tools Platform
 
-## About the project
-An internal company platform where teams share AI tools: they add tools, categorize them, recommend them based on their role, and discover them easily.
-Roles: owner, backend, frontend, pm, qa, designer.
-This is a learning project for the AI Vibecoding Academy. It is built incrementally, day by day. The environment is built from scratch (no starter kit).
+Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1: environment setup and Stage 2 (auth, roles, dashboard) are done.** Users log in from Next.js with the 6 seeded accounts, and the dashboard shows the name and role from the Laravel API. Spec: `docs/specs/day-1-auth-and-roles.md`.
-Sections marked *(planned)* do NOT exist in the code yet. Do not assume they exist; check the files before relying on them.
-Update this file whenever something planned becomes real.
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 in progress:** AI tools (`docs/specs/day-2-ai-tools.md`).
+Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
-- **Backend:** Laravel 13 on PHP 8.4 (PHP-FPM) + Nginx → `backend/`
-- **Frontend:** Next.js 16 + React + TypeScript (App Router), Node 24 → `frontend/`
-- **Database:** MySQL 8.4 (LTS)
-- **Cache / queue:** Redis 8
-- **Auth:** Laravel Sanctum SPA (cookie) authentication + Laravel Fortify (headless: login/logout only). See "Auth flow".
-- **Infrastructure:** Docker Compose. Host: Windows, Docker Desktop with the WSL 2 backend.
+Laravel 13 / PHP 8.4 (FPM) + Nginx → `backend/` · Next.js 16 + React + TS (App Router), Node 24 → `frontend/` · MySQL 8.4 · Redis 8 · Sanctum SPA cookie auth + headless Fortify · Docker Compose on Windows (Docker Desktop, WSL 2).
 
 ## Structure
 ```
-ai-tools-platform/
-├── backend/                # Laravel app (created by the bootstrap)
-│   ├── .claude/skills/     # Laravel Boost skills (committed)
-│   └── boost.json          # Laravel Boost settings
-├── frontend/               # Next.js app (created by the bootstrap)
-│   ├── lib/api.ts          # fetch wrapper: credentials, CSRF cookie, typed 401/422/429 errors
-│   ├── lib/types.ts        # shapes of the Laravel API JSON (User, RoleValue)
-│   └── app/
-│       ├── auth-provider.tsx   # useAuth(): status, user, refresh, logout (in memory only)
-│       ├── ui/                 # header (name, ID, clock, Вход/Изход), clock
-│       ├── login/              # page.tsx (Server Component, metadata) + login-form.tsx (client)
-│       └── dashboard/          # greeting + role-based placeholder buttons (role-actions.ts)
-├── docker/
-│   ├── php/Dockerfile      # PHP-FPM image for Laravel
-│   ├── php/entrypoint.sh   # runs composer install if vendor/ is empty; re-applies storage/ and bootstrap/cache permissions
-│   └── nginx/default.conf  # Nginx → PHP-FPM
-├── docs/setup/day-1-bootstrap.md  # one-time setup steps
-├── docs/specs/             # feature specs (day-1-auth-and-roles.md)
-├── docker-compose.yml
-├── .mcp.json               # Claude Code MCP servers (Laravel Boost, run via the backend container)
-├── .env.example            # docker compose variables (copy to .env)
-├── .gitattributes
-├── .gitignore
-└── CLAUDE.md
+backend/                 Laravel (.claude/skills/ + boost.json = Laravel Boost)
+frontend/lib/api.ts      fetch wrapper: credentials, CSRF, typed 401/422/429 errors
+frontend/lib/types.ts    shapes of the API JSON
+frontend/app/            auth-provider.tsx (useAuth), ui/ (header, clock), login/, dashboard/
+docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
+docs/                    setup/, specs/, architecture/, decisions.md
+.mcp.json                MCP servers (Laravel Boost via the backend container)
+.env.example             Compose variables (copy to .env)
 ```
 
-## Services and ports *(configured; verify with `docker compose ps`)*
-| Service | Compose service | Host (browser) | Inside the Docker network |
+## Services and ports
+| Service | Compose | Browser | In Docker network |
 |---|---|---|---|
 | Next.js | `frontend` | http://localhost:8200 | `frontend:3000` |
-| Laravel (via Nginx) | `nginx` | http://localhost:8201 | `nginx:80` |
+| Laravel (Nginx) | `nginx` | http://localhost:8201 | `nginx:80` |
 | PHP-FPM | `backend` | — | `backend:9000` |
-| MySQL | `mysql` | localhost:3307 (for DB clients) | `mysql:3306` |
+| MySQL | `mysql` | localhost:3307 | `mysql:3306` |
 | Redis | `redis` | — | `redis:6379` |
 
-**Important:** containers talk to each other by service name (`mysql`, `redis`, `nginx`), NOT `localhost`.
-- Laravel `.env`: `DB_HOST=mysql`, `REDIS_HOST=redis`
-- Next.js code running **in the browser** → `http://localhost:8201`
-- Next.js code running **on the server** (Server Components, route handlers) → `http://nginx`
+Containers use service names, NOT `localhost` (`DB_HOST=mysql`, `REDIS_HOST=redis`). Next.js in the browser → `http://localhost:8201`; on the server → `http://nginx`.
 
 ## Commands
-Run all commands from the project root.
+Run from the project root.
 ```bash
-docker compose up -d              # start everything
-docker compose down               # stop everything
-docker compose ps                 # container status
-docker compose logs -f backend    # follow a service's logs
-
+docker compose up -d | down | ps | logs -f backend
 docker compose exec backend php artisan migrate
 docker compose exec backend php artisan db:seed
 docker compose exec backend php artisan migrate:fresh --seed   # resets the DB (local only!)
 docker compose exec backend composer require <package>
-
 docker compose exec frontend npm install <package>
 docker compose exec frontend npm run lint
 ```
 
-## Laravel Boost (AI tooling for the backend)
-Laravel Boost (`laravel/boost`, a dev dependency) gives Claude Code Laravel-specific tools, guidelines and skills.
-- **MCP server:** configured in the root `.mcp.json` and started through the container: `docker compose exec -T backend php artisan boost:mcp`. `-T` is required (MCP talks over stdio, there is no TTY). The `backend` container must be running (`docker compose up -d`), otherwise the Boost tools are unavailable. Claude Code asks you to approve this project MCP server the first time. Tools include `database-query`, `database-schema`, `search-docs`, `last-error` and `read-log-entries`.
-- **Guidelines:** `backend/CLAUDE.md`. The `<laravel-boost-guidelines>` block is generated by Boost, so do not edit inside it. Our note about running commands through Docker sits above it.
-- **Skills:** `backend/.claude/skills/` (`laravel-best-practices`, `testing-best-practices`, `infer-conventions`), listed in `backend/boost.json`. `infer-conventions` is manual-only. The Tailwind skill was dropped on purpose: our UI and Tailwind live in `frontend/` (Next.js), not in Blade.
-- **Run Boost commands through the container**, never on the host: `docker compose exec backend php artisan boost:update`.
-- **Troubleshooting:** `boost:update` may recreate `backend/.mcp.json`, which runs `php artisan boost:mcp` on the host (no PHP there). Delete it again. The root `.mcp.json` is the only one to use.
-
 ## Working rules
-- **Never run `php`, `composer`, `npm`, `node` or `mysql` directly on the host.** The host has no PHP or Node; everything goes through `docker compose exec`.
-- API JSON is **flat, not wrapped in `data`**: `UserResource` sets `$wrap = null`, so `GET /api/user` returns `{ id, name, email, role: { value, label } }`. Don't assume Laravel's default `data` wrapper in the frontend; follow this convention for new resources.
-- Never commit `.env` files. Keep `.env.example` up to date.
-- Never hardcode passwords, keys or tokens in code.
-- Before changing `docker-compose.yml` or a Dockerfile, briefly explain why the change is needed.
-- Work in small steps. After each step, give a command to verify it and the expected result.
-- The developer is a junior who is learning: briefly explain what you are doing and why.
-- Everything is in **English**: communication with the developer and everything written to files (code, comments, docs, file and variable names, commit messages). **Exception: user-facing UI text is in Bulgarian** (labels, buttons, error messages, page titles). Code, comments and identifiers stay in English.
-- `cacheComponents: true` is on in `next.config.ts`: Next.js hides visited pages with React `<Activity>` instead of unmounting them, so client state (typed form values, open menus) survives navigation. Reset transient state explicitly (see `form.reset()` in `login-form.tsx`).
-- When unsure about a version or an API, check the official documentation instead of guessing.
+- **Never run `php`, `composer`, `npm`, `node` or `mysql` on the host**; always `docker compose exec`.
+- API JSON is **flat, not wrapped in `data`** (`UserResource` has `$wrap = null`; `GET /api/user` → `{ id, name, email, role: { value, label } }`). Follow this for new resources.
+- Never commit `.env` files; keep `.env.example` current. Never hardcode passwords, keys or tokens.
+- Before changing `docker-compose.yml` or a Dockerfile, briefly explain why.
+- Small steps; after each, give a verify command and the expected result.
+- The developer is a junior who is learning: briefly explain what and why.
+- **English** everywhere (chat, code, comments, docs, names, commits). **Exception: user-facing UI text is Bulgarian.**
+- `cacheComponents: true` (`next.config.ts`): visited pages are hidden, not unmounted, so client state survives navigation. Reset transient state explicitly (see `form.reset()` in `login-form.tsx`).
+- When unsure about a version or API, check the official docs instead of guessing.
 
 ## Roles and test users
-One role per user: a `role` column cast to the backed enum `App\Enums\Role` (`owner`, `backend`, `frontend`, `pm`, `qa`, `designer`). `role` is not mass-assignable. Seeded by `UserSeeder` (idempotent, refuses to run in production).
+One role per user: `role` column cast to enum `App\Enums\Role`; not mass-assignable. Seeded by `UserSeeder` (idempotent, refuses production). Password for all: `password` (**local only**).
 
 | Name | Role | Email |
 |---|---|---|
@@ -109,39 +67,26 @@ One role per user: a `role` column cast to the backed enum `App\Enums\Role` (`ow
 | Георги Николов | qa | georgi@qa.local |
 | Николета Стоянова | designer | nikoleta@designer.local |
 
-Password for all: `password`, **local development only**.
+## Auth
+Sanctum SPA cookie session (HttpOnly, nothing in localStorage) + headless Fortify (`POST /login`, `POST /logout`); CSRF via `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header, 419 retried once. Frontend guards are UX only; the backend is the security boundary; no `proxy.ts` on purpose. Details: `docs/architecture/auth.md`.
 
-## Auth flow
-Sanctum SPA (cookie) authentication with headless Fortify. The session lives in an HttpOnly cookie that JavaScript cannot read; no tokens or user data go to localStorage.
-1. The browser calls `GET {NEXT_PUBLIC_API_URL}/sanctum/csrf-cookie` (`NEXT_PUBLIC_API_URL=http://localhost:8201`, set in `docker-compose.yml`). Laravel sets the `XSRF-TOKEN` and session cookies.
-2. `lib/api.ts` sends every non-GET request with `credentials: "include"` and the header `X-XSRF-TOKEN` (the URL-decoded cookie value). On a 419 (stale token, e.g. the session was deleted) it fetches a fresh cookie and retries once.
-3. `POST /login` (Fortify; limited to 5 attempts per minute per email + IP) → 200, or 422 for wrong credentials (the same answer for an unknown email), or 429 with `Retry-After`.
-4. `GET /api/user` returns the current user (401 when logged out). `AuthProvider` calls it on load and keeps the result in memory.
-5. `POST /logout` ends the session (204).
+## Laravel Boost
+MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be running). Run Boost commands only through the container. Don't edit inside `<laravel-boost-guidelines>` in `backend/CLAUDE.md`. If `boost:update` recreates `backend/.mcp.json`, delete it. Details: `docs/setup/laravel-boost.md`.
 
-Frontend route guards (the `/dashboard` redirect to `/login`) are for UX only; the backend is the security boundary. There is no `proxy.ts` on purpose: Laravel also sets a session cookie for guests, so a cookie check in the proxy could not tell logged-in from logged-out.
+## Gotchas (Windows / Docker)
+- Path has a space: always quote it. LF line endings only (`.gitattributes`).
+- Keep `--webpack` + `WATCHPACK_POLLING` in the frontend compose command (Turbopack misses file changes on Windows mounts).
+- Tailwind runs via PostCSS; keep `@tailwindcss/postcss` at exactly the `tailwindcss` version.
+- Root `.env` and `backend/.env` DB credentials must stay in sync.
+- HTTP 500 / permission errors in `storage/` or `bootstrap/cache` → `docker compose restart backend`. Never run php-fpm as root.
+- Details: `docs/setup/windows-and-docker.md`, one-time setup: `docs/setup/day-1-bootstrap.md`.
 
-## Windows notes
-- The project path contains a space (`D:\Web Dev\ai-tools-platform`). Always quote paths in shell commands.
-- Claude Code runs shell commands through Git Bash. `docker compose` commands are identical in PowerShell.
-- `.gitattributes` enforces LF line endings. CRLF breaks scripts inside the Linux containers.
-- `vendor/` and `node_modules/` live in Docker named volumes, not on the Windows disk (for performance).
-- Next.js dev server runs with `--webpack` + `WATCHPACK_POLLING=true`. Turbopack (the Next.js 16 default) does not detect file changes on Windows bind mounts. Do not remove `--webpack` from the compose command.
-- The root `.env` (Compose) and `backend/.env` (Laravel) both hold DB credentials and must stay in sync.
-- **Permission errors in `storage/` or `bootstrap/cache`** (e.g. HTTP 500, `tempnam(): file created in the system's temporary directory`): php-fpm runs as `www-data`, but `docker compose exec backend php artisan ...` runs as root, so files it creates (`storage/logs/laravel.log`, cache and compiled views) are root-owned and php-fpm cannot write them. Fix: `docker compose restart backend`. The entrypoint re-applies `chown`/`chmod` on every container start. Do not run php-fpm as root.
-
-## Decision log
-- **Day 1:** custom Docker environment instead of the starter kit (fallback: switch to the starter kit if the infrastructure isn't running within ~3 hours).
-- **Day 1:** Docker Desktop per-user install, WSL 2 backend (Docker VMM is still in beta).
-- **Day 1:** project stays in `D:\Web Dev\` alongside other projects; the space in the path is handled by quoting.
-- **Day 1:** Next.js dev uses webpack instead of Turbopack for working hot reload on Windows. Possible later upgrade: Docker Compose Watch (file sync) to get Turbopack back.
-- **Day 1:** no subagents for now. Read-only review agents (e.g. security-reviewer) to be added after Day 2–3.
-- **Day 1:** Tailwind is wired via PostCSS (`@tailwindcss/postcss` + `frontend/postcss.config.mjs`) because the dev server runs with `--webpack`. `create-next-app` had set it up with `@tailwindcss/turbopack`, which only works under Turbopack, so under webpack no utility classes were generated and the page was unstyled. `@tailwindcss/turbopack` is left installed but unused. `@tailwindcss/postcss` is pinned to exactly the same version as `tailwindcss` (currently 4.3.3); keep them in sync. If we ever switch back to Turbopack, check that Tailwind isn't processed twice (PostCSS and the Turbopack loader).
-- **Day 1:** Laravel Boost MCP runs via `docker compose exec -T backend` from a root `.mcp.json` (the host has no PHP). The Boost Tailwind skill was dropped because the UI is Next.js, not Blade.
-- **Day 1:** CORS keeps a single fixed `allowed_origins` entry (`FRONTEND_URL`) instead of a regex pattern (rejected because a badly anchored pattern is a common CORS hole): the library then always sends that origin, even for a foreign `Origin`, and the browser blocks the mismatch; with several origins it switches to echo mode with `Vary: Origin` by itself.
-- **Day 1:** Fortify runs headless (`views => false`, `features => []`): only `POST /login` and `POST /logout` are active, and registration is disabled. Its two-factor and passkeys migrations are kept (nullable columns / an unused table, standard and possibly useful later) and the published `app/Actions/Fortify` classes stay because `FortifyServiceProvider` references them. `laravel/passkeys` is pre-1.0 (0.3.0): fine while the feature is off, but check its stability before enabling passkeys.
-- **Day 1:** Auth is Sanctum SPA (cookie) authentication + headless Fortify, not API tokens. The session sits in an HttpOnly cookie that XSS cannot steal (unlike a token in localStorage), CSRF is handled by the `XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header, and `localhost:8200` and `localhost:8201` are the same site (cookies ignore ports). Registration is disabled: accounts come from seeding.
-- **Day 1:** One role per user: a `role` string column cast to the backed enum `App\Enums\Role`, with a `label()` for display. Simple now; if users ever need several roles, this becomes a separate table.
-- **Day 1:** The UI is in Bulgarian; code, comments and identifiers stay in English.
-- **Day 1:** The dashboard greeting is „Здравей, {name}!“ because it is gender-neutral; „Добре дошъл/дошла“ would need the user's gender.
-- **Day 1:** CORS `max_age` is 0, so the browser sends a preflight `OPTIONS` before every credentialed POST. Raising it (e.g. 600) is a possible later optimization, not a security issue.
+## Decisions (one line each; reasoning in `docs/decisions.md`)
+- Custom Docker env, not the starter kit. Docker Desktop + WSL 2. Project stays in `D:\Web Dev\`.
+- Next.js dev on webpack, not Turbopack (hot reload on Windows); Tailwind via PostCSS because of it.
+- Laravel Boost MCP via the backend container from the root `.mcp.json`; Boost Tailwind skill dropped.
+- Auth: Sanctum SPA cookie + headless Fortify, no API tokens, no registration (accounts are seeded).
+- CORS: one fixed `allowed_origins` (`FRONTEND_URL`), no regex; `max_age` 0.
+- One role per user (enum column); a separate table only if multiple roles are ever needed.
+- UI in Bulgarian, code in English; greeting „Здравей, {name}!“ (gender-neutral).
+- No subagents yet; read-only review agents after Day 2–3.
