@@ -34,6 +34,14 @@ class CurrentUserControllerTest extends TestCase
         $response->assertUnauthorized();
     }
 
+    public function test_guest_browser_request_to_api_returns_json_401_instead_of_a_redirect(): void
+    {
+        $response = $this->get('/api/tools/1', ['Accept' => 'text/html']);
+
+        $response->assertUnauthorized();
+        $response->assertJson(['message' => 'Unauthenticated.']);
+    }
+
     #[DataProvider('roles')]
     public function test_returns_the_logged_in_user_as_flat_json_with_role_value_and_label(Role $role, string $value, string $label): void
     {
