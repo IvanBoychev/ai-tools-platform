@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Enums\Role;
+use App\Models\Tool;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * A tool as a card in the list: no `usage`/`examples`, no creator, no tags.
+ * Expects `categories` and `roles` to be eager-loaded.
+ *
+ * @mixin Tool
+ */
+class ToolListResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'description' => $this->description,
+            'categories' => CategoryResource::collection($this->whenLoaded('categories')),
+            'roles' => RoleResource::collection($this->whenLoaded('roles', fn () => $this->orderedRoles())),
+            'created_at' => $this->created_at,
+        ];
+    }
+
+    /**
+     * The tool's roles in the order of the enum (the database returns them alphabetically).
+     *
+     * @return list<Role>
+     */
+    protected function orderedRoles(): array
+    {
+        $roles = $this->roles->pluck('role');
+
+        return array_values(array_filter(Role::cases(), fn (Role $role) => $roles->contains($role)));
+    }
+}
