@@ -108,10 +108,12 @@ class Tool extends Model
     }
 
     /**
+     * Screenshots in display order.
+     *
      * @return HasMany<ToolImage, $this>
      */
     public function images(): HasMany
     {
-        return $this->hasMany(ToolImage::class);
+        return $this->hasMany(ToolImage::class)->orderBy('sort_order')->orderBy('id');
     }
 }

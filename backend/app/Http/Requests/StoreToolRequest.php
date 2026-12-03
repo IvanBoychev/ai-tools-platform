@@ -5,18 +5,22 @@ namespace App\Http\Requests;
 use App\Enums\Role;
 use App\Rules\SluggableName;
 use App\Rules\UniqueCaseInsensitive;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Validates the fields of a tool (create and, via the subclass, update).
  *
  * Authorization is done by the `can` middleware on the route, so a forbidden user gets a
- * 403 before any validation runs. Image fields are added in the upload stage.
+ * 403 before any validation runs. Screenshots arrive as `images[]` in a multipart body.
  */
 class StoreToolRequest extends FormRequest
 {
+    public const MAX_IMAGES = 5;
+
     public function authorize(): bool
     {
         return true;
@@ -40,7 +44,53 @@ class StoreToolRequest extends FormRequest
             'roles.*' => ['distinct', Rule::enum(Role::class)],
             'tags' => ['nullable', 'array', 'max:10'],
             'tags.*' => ['string', 'max:40', new SluggableName(60)],
+            'images' => ['nullable', 'array', 'max:'.self::MAX_IMAGES],
+            // `image` already rejects SVG; `mimes` pins the allowed extensions explicitly.
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
+    }
+
+    /**
+     * The total number of images after the change must stay within the limit:
+     * images that stay + new images. Only checked when the list itself is valid.
+     *
+     * @return array<int, Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $images = $this->file('images');
+
+                if (! is_array($images) || $validator->errors()->has('images')) {
+                    return;
+                }
+
+                $remaining = $this->existingImageCount() - count($this->removableImageIds());
+
+                if ($remaining + count($images) > self::MAX_IMAGES) {
+                    $validator->errors()->add('images', trans('validation.images_total', ['max' => self::MAX_IMAGES]));
+                }
+            },
+        ];
+    }
+
+    /**
+     * How many images the tool has before this request (0 on create).
+     */
+    protected function existingImageCount(): int
+    {
+        return 0;
+    }
+
+    /**
+     * Ids of existing images this request removes (none on create).
+     *
+     * @return list<int>
+     */
+    protected function removableImageIds(): array
+    {
+        return [];
     }
 
     /**

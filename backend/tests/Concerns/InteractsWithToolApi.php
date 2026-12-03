@@ -38,6 +38,16 @@ trait InteractsWithToolApi
     }
 
     /**
+     * Create a tool the way the frontend does: a multipart form request (needed to send files).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    protected function postTool(User $user, array $payload): TestResponse
+    {
+        return $this->actingAs($user)->post('/api/tools', $payload, ['Accept' => 'application/json']);
+    }
+
+    /**
      * Update a tool the way the frontend does: POST with `_method=PUT` as a form request.
      *
      * @param  array<string, mixed>  $payload

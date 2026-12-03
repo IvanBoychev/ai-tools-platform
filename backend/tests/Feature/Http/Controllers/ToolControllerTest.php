@@ -138,9 +138,10 @@ class ToolControllerTest extends TestCase
             'roles' => [['value' => 'backend', 'label' => 'Backend'], ['value' => 'qa', 'label' => 'QA']],
             'can' => ['update' => true, 'delete' => true],
         ]);
-        $response->assertJsonStructure(['id', 'name', 'url', 'documentation_url', 'description', 'usage', 'examples', 'creator', 'categories', 'tags', 'roles', 'can', 'created_at', 'updated_at']);
+        $response->assertJsonStructure(['id', 'name', 'url', 'documentation_url', 'description', 'usage', 'examples', 'creator', 'categories', 'tags', 'roles', 'images', 'image', 'can', 'created_at', 'updated_at']);
         $response->assertJsonMissingPath('data');
-        $response->assertJsonMissingPath('images'); // images arrive with the upload stage
+        $response->assertJsonPath('images', []);
+        $response->assertJsonPath('image', null);
     }
 
     public function test_show_of_a_tool_without_a_creator_returns_a_null_creator(): void

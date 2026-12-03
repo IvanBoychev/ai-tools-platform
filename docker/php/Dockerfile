@@ -11,6 +11,9 @@ RUN install-php-extensions pdo_mysql bcmath intl zip pcntl opcache redis
 # Development php.ini (shows errors)
 RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
+# Upload limits for screenshots (must match Nginx client_max_body_size and the validation rules)
+COPY uploads.ini "$PHP_INI_DIR/conf.d/uploads.ini"
+
 # Composer (PHP package manager) and the tools it uses to download packages
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 RUN apk add --no-cache git unzip

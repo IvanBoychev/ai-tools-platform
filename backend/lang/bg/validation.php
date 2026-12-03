@@ -9,13 +9,17 @@ return [
     'distinct' => 'Полето „:attribute“ съдържа повтаряща се стойност.',
     'enum' => 'Избраната стойност за „:attribute“ е невалидна.',
     'exists' => 'Избраната стойност за „:attribute“ е невалидна.',
+    'image' => 'Полето „:attribute“ трябва да е изображение.',
     'integer' => 'Полето „:attribute“ трябва да е цяло число.',
+    'mimes' => 'Полето „:attribute“ трябва да е файл от тип: :values.',
+    'uploaded' => 'Файлът „:attribute“ не можа да се качи. Проверете размера му (до 5 MB).',
     'min' => [
         'array' => 'Изберете поне :min за „:attribute“.',
         'numeric' => 'Полето „:attribute“ трябва да е поне :min.',
     ],
     'max' => [
         'array' => 'Полето „:attribute“ не може да има повече от :max елемента.',
+        'file' => 'Файлът „:attribute“ не може да е по-голям от :max KB.',
         'string' => 'Полето „:attribute“ не може да е по-дълго от :max символа.',
     ],
     'required' => 'Полето „:attribute“ е задължително.',
@@ -26,6 +30,7 @@ return [
     // Custom rules (app/Rules).
     'slug_empty' => 'Полето „:attribute“ трябва да съдържа поне една буква или цифра.',
     'slug_too_long' => 'Полето „:attribute“ е твърде дълго (след преобразуване за адреса над :max символа).',
+    'images_total' => 'Един инструмент може да има най-много :max снимки.',
 
     'attributes' => [
         'name' => 'Име',
@@ -40,6 +45,10 @@ return [
         'roles.*' => 'Роля',
         'tags' => 'Тагове',
         'tags.*' => 'Таг',
+        'images' => 'Снимки',
+        'images.*' => 'Снимка',
+        'remove_image_ids' => 'Снимки за премахване',
+        'remove_image_ids.*' => 'Снимка за премахване',
         'search' => 'Търсене',
         'role' => 'Роля',
         'category' => 'Категория',

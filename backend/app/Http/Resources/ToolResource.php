@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 
 /**
  * The full tool (detail page and write responses). Expects `creator`, `categories`,
- * `tags` and `roles` to be eager-loaded.
+ * `tags`, `roles` and `images` to be eager-loaded.
  *
  * `can` is computed from `ToolPolicy` for the current user, so the frontend does not
  * duplicate the rules (the backend still enforces them).
@@ -34,6 +34,7 @@ class ToolResource extends ToolListResource
                 'name' => $this->creator->name,
             ]),
             'tags' => TagResource::collection($this->whenLoaded('tags')),
+            'images' => ToolImageResource::collection($this->whenLoaded('images')),
             'can' => [
                 'update' => $user?->can('update', $this->resource) ?? false,
                 'delete' => $user?->can('delete', $this->resource) ?? false,

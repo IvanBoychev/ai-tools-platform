@@ -8,8 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * A tool as a card in the list: no `usage`/`examples`, no creator, no tags.
- * Expects `categories` and `roles` to be eager-loaded.
+ * A tool as a card in the list: no `usage`/`examples`, no creator, no tags, first image only.
+ * Expects `categories`, `roles` and `images` to be eager-loaded.
  *
  * @mixin Tool
  */
@@ -24,6 +24,8 @@ class ToolListResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'description' => $this->description,
+            // First screenshot only (the card thumbnail); `images` on the detail has all of them.
+            'image' => $this->whenLoaded('images', fn () => $this->images->isEmpty() ? null : new ToolImageResource($this->images->first())),
             'categories' => CategoryResource::collection($this->whenLoaded('categories')),
             'roles' => RoleResource::collection($this->whenLoaded('roles', fn () => $this->orderedRoles())),
             'created_at' => $this->created_at,
