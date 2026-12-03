@@ -9,7 +9,14 @@ import { useRequireAuth } from "@/app/use-require-auth";
 import { api, ApiError, UnauthenticatedError } from "@/lib/api";
 import type { Tool } from "@/lib/types";
 
+import {
+  ErrorBox,
+  LINK_BUTTON_CLASS,
+  Loading,
+  NotFound,
+} from "../status-views";
 import { BADGE_CLASS } from "../tool-card";
+import DeleteTool from "./delete-tool";
 
 type DetailError = "not-found" | "network" | "other";
 
@@ -20,9 +27,6 @@ type DetailResult = {
   error: DetailError | null;
 };
 
-const LINK_BUTTON_CLASS =
-  "rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
-
 function toDetailError(error: unknown): DetailError {
   if (error instanceof ApiError) {
     return error.status === 404 ? "not-found" : "other";
@@ -32,19 +36,6 @@ function toDetailError(error: unknown): DetailError {
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("bg-BG");
-}
-
-function NotFound() {
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Инструментът не е намерен.
-      </h1>
-      <Link href="/tools" className={LINK_BUTTON_CLASS}>
-        ← Всички инструменти
-      </Link>
-    </div>
-  );
 }
 
 export default function ToolDetail() {
@@ -85,7 +76,7 @@ export default function ToolDetail() {
   }, [status, id, validId, key, refresh]);
 
   if (status !== "authenticated") {
-    return <p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>;
+    return <Loading />;
   }
   if (!validId) {
     return <NotFound />;
@@ -93,28 +84,17 @@ export default function ToolDetail() {
 
   const current = result?.id === key ? result : null;
   if (current === null) {
-    return <p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>;
+    return <Loading />;
   }
   if (current.error === "not-found") {
     return <NotFound />;
   }
   if (current.error !== null || current.tool === null) {
     return (
-      <div
-        role="alert"
-        className="flex flex-col items-start gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
-      >
-        {current.error === "network"
-          ? "Няма връзка със сървъра."
-          : "Възникна грешка. Опитай отново."}
-        <button
-          type="button"
-          onClick={() => setReload((count) => count + 1)}
-          className={LINK_BUTTON_CLASS}
-        >
-          Опитай отново
-        </button>
-      </div>
+      <ErrorBox
+        network={current.error === "network"}
+        onRetry={() => setReload((count) => count + 1)}
+      />
     );
   }
 
@@ -129,6 +109,18 @@ export default function ToolDetail() {
       <header className="flex flex-col gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">{tool.name}</h1>
         <p className="text-zinc-700 dark:text-zinc-300">{tool.description}</p>
+
+        {/* The backend policy decides (`can`); the UI only shows or hides. */}
+        {(tool.can.update || tool.can.delete) && (
+          <div className="flex flex-wrap items-start gap-2">
+            {tool.can.update && (
+              <Link href={`/tools/${tool.id}/edit`} className={LINK_BUTTON_CLASS}>
+                Редактирай
+              </Link>
+            )}
+            {tool.can.delete && <DeleteTool toolId={tool.id} />}
+          </div>
+        )}
 
         <div className="flex flex-wrap gap-2">
           {/* Both URLs are validated as http(s) by the backend. */}
