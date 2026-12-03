@@ -103,7 +103,10 @@ async function send(
   if (method !== "GET") {
     headers["X-XSRF-TOKEN"] = await ensureCsrfCookie(refreshCsrf);
   }
-  if (body !== undefined) {
+  // FormData is sent as is, WITHOUT a Content-Type: the browser sets
+  // multipart/form-data together with the boundary.
+  const isFormData = body instanceof FormData;
+  if (body !== undefined && !isFormData) {
     headers["Content-Type"] = "application/json";
   }
 
@@ -111,7 +114,8 @@ async function send(
     method,
     credentials: "include",
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body:
+      body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 }
 

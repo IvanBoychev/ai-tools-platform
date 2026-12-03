@@ -1,13 +1,14 @@
 import type { RoleValue } from "@/lib/types";
 
-/** A dashboard button. All of them are placeholders for later days. */
+/** A dashboard button. Without `href` it is a "coming soon" placeholder. */
 export type DashboardAction = {
   label: string;
+  href?: string;
 };
 
 const COMMON_ACTIONS: DashboardAction[] = [
-  { label: "Разгледай AI инструменти" },
-  { label: "Добави инструмент" },
+  { label: "Разгледай AI инструменти", href: "/tools" },
+  { label: "Добави инструмент", href: "/tools/new" },
 ];
 
 // `satisfies` makes TypeScript fail if a role is added to RoleValue

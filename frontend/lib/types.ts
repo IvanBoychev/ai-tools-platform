@@ -8,13 +8,87 @@ export type RoleValue =
   | "qa"
   | "designer";
 
+/** A role as the API returns it (RoleResource, GET /api/roles). */
+export type RoleOption = {
+  value: RoleValue;
+  label: string;
+};
+
 /** GET /api/user (Laravel UserResource). */
 export type User = {
   id: number;
   name: string;
   email: string;
-  role: {
-    value: RoleValue;
-    label: string;
+  role: RoleOption;
+};
+
+/** CategoryResource. `tools_count` is only present on GET /api/categories. */
+export type Category = {
+  id: number;
+  name: string;
+  slug: string;
+  tools_count?: number;
+};
+
+/** TagResource. */
+export type Tag = {
+  id: number;
+  name: string;
+  slug: string;
+};
+
+/** ToolImageResource. `url` is absolute. */
+export type ToolImage = {
+  id: number;
+  url: string;
+  original_name: string;
+  size: number;
+};
+
+/** ToolListResource: a card in GET /api/tools. */
+export type ToolListItem = {
+  id: number;
+  name: string;
+  description: string;
+  /** First screenshot only, or null. */
+  image: ToolImage | null;
+  categories: Category[];
+  roles: RoleOption[];
+  created_at: string;
+};
+
+/** ToolResource: GET /api/tools/{id} and write responses. */
+export type Tool = ToolListItem & {
+  url: string;
+  documentation_url: string | null;
+  /** Markdown. */
+  usage: string;
+  /** Markdown. */
+  examples: string | null;
+  /** Null once the creator's account is removed. */
+  creator: { id: number; name: string } | null;
+  tags: Tag[];
+  images: ToolImage[];
+  /** Computed by the backend policy; the UI only uses it to show buttons. */
+  can: { update: boolean; delete: boolean };
+  updated_at: string;
+};
+
+/** Laravel's paginator JSON (the one accepted exception to the flat format). */
+export type Paginated<T> = {
+  data: T[];
+  links: {
+    first: string | null;
+    last: string | null;
+    prev: string | null;
+    next: string | null;
+  };
+  meta: {
+    current_page: number;
+    from: number | null;
+    last_page: number;
+    per_page: number;
+    to: number | null;
+    total: number;
   };
 };

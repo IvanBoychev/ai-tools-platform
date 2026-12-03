@@ -21,6 +21,12 @@ export default function Header() {
           {status === "authenticated" && user && (
             <>
               <Link
+                href="/tools"
+                className="text-sm font-medium hover:underline"
+              >
+                Инструменти
+              </Link>
+              <Link
                 href="/dashboard"
                 className="text-sm font-medium hover:underline"
               >
