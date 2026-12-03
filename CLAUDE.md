@@ -46,7 +46,7 @@ docker compose exec frontend npm run lint
 
 ## Working rules
 - **Never run `php`, `composer`, `npm`, `node` or `mysql` on the host**; always `docker compose exec`.
-- API JSON is **flat, not wrapped in `data`** (`UserResource` has `$wrap = null`; `GET /api/user` → `{ id, name, email, role: { value, label } }`). Follow this for new resources.
+- API JSON is **flat, not wrapped in `data`** (global `JsonResource::withoutWrapping()` in `AppServiceProvider`; `GET /api/user` → `{ id, name, email, role: { value, label } }`). Follow this for new resources. Paginated lists keep Laravel's `{ data, links, meta }`.
 - Never commit `.env` files; keep `.env.example` current. Never hardcode passwords, keys or tokens.
 - Before changing `docker-compose.yml` or a Dockerfile, briefly explain why.
 - Small steps; after each, give a verify command and the expected result.

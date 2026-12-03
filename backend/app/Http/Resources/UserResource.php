@@ -15,11 +15,6 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class UserResource extends JsonResource
 {
     /**
-     * Flat JSON (no "data" wrapper): the frontend reads `role.label` directly.
-     */
-    public static $wrap = null;
-
-    /**
      * Transform the resource into an array.
      *
      * @return array{id: int, name: string, email: string, role: array{value: string, label: string}}
