@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 in progress:** AI tools (`docs/specs/day-2-ai-tools.md`).
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`); Playwright smoke tests (stage 6) moved to Day 3.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
@@ -79,6 +79,11 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Tailwind runs via PostCSS; keep `@tailwindcss/postcss` at exactly the `tailwindcss` version.
 - Root `.env` and `backend/.env` DB credentials must stay in sync.
 - HTTP 500 / permission errors in `storage/` or `bootstrap/cache` → `docker compose restart backend`. Never run php-fpm as root.
+- Upload limits must match in every layer: PHP `upload_max_filesize=5M`, `post_max_size=30M`, `max_file_uploads=10` (`docker/php/uploads.ini`) and Nginx `client_max_body_size 30m`; defaults break uploads confusingly.
+- Nginx 413 (body too large) is answered by Nginx, not Laravel, so it has no CORS headers: the browser shows a CORS/network error, not a 413.
+- Uploaded files are served by an Nginx `^~ /storage/` alias to `storage/app/public/`; do NOT use `storage:link` (symlinks on Windows bind mounts are unreliable).
+- `Storage::fake('public')` is set globally in `tests/TestCase.php` (a test once deleted real uploads); never write tests that touch the real `public` disk.
+- `curl.exe` on Windows mangles Cyrillic in arguments; test Cyrillic payloads from a file, a Pest test or the browser.
 - Details: `docs/setup/windows-and-docker.md`, one-time setup: `docs/setup/day-1-bootstrap.md`.
 
 ## Decisions (one line each; reasoning in `docs/decisions.md`)
@@ -88,5 +93,10 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Auth: Sanctum SPA cookie + headless Fortify, no API tokens, no registration (accounts are seeded).
 - CORS: one fixed `allowed_origins` (`FRONTEND_URL`), no regex; `max_age` 0.
 - One role per user (enum column); a separate table only if multiple roles are ever needed.
+- Tools (Day 2, `docs/specs/day-2-ai-tools.md`): roles stay the `Role` enum, tool ↔ role via table `tool_roles` (no `roles` table).
+- Categories: many-to-many, ≥ 1 per tool, any user can create one inline. Tags: free-form, created on save by slug, optional, max 10.
+- Authorization: `ToolPolicy` (update/delete = creator or `owner`) applied via route `->can()` middleware only (FormRequest `authorize()` returns `true`), no inline role checks; frontend only hides buttons using `can` from `ToolResource`.
+- Multipart writes: create is `POST /api/tools`, update is `POST /api/tools/{tool}` with `_method=PUT` (PHP does not parse multipart on real PUT).
+- Markdown (`usage`, `examples`) rendered by `react-markdown` without `rehype-raw`, images disabled (third-party tracking); screenshots only via upload (jpg/png/webp, no SVG, max 5 × 5 MB).
 - UI in Bulgarian, code in English; greeting „Здравей, {name}!“ (gender-neutral).
-- No subagents yet; read-only review agents after Day 2–3.
+- No subagents yet; consider read-only review agents (e.g. security-reviewer) from Day 3.
