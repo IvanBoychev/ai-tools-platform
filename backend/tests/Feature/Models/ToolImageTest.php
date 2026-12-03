@@ -16,7 +16,7 @@ class ToolImageTest extends TestCase
         $image = ToolImage::factory()->make(['path' => 'tools/7/screenshot.png']);
 
         $this->assertSame(
-            config('filesystems.disks.public.url').'/tools/7/screenshot.png',
+            config('app.url').'/storage/tools/7/screenshot.png',
             $image->url,
         );
     }

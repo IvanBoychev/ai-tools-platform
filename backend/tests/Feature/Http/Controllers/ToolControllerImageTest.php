@@ -18,13 +18,6 @@ class ToolControllerImageTest extends TestCase
     use InteractsWithToolApi;
     use LazilyRefreshDatabase;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        Storage::fake('public');
-    }
-
     private function png(string $name = 'shot.png', int $kilobytes = 100): UploadedFile
     {
         return UploadedFile::fake()->create($name, $kilobytes, 'image/png');
