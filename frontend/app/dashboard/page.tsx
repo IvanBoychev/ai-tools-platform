@@ -98,10 +98,13 @@ function ToolSection({
         <h2 id={id} className="text-heading-02 text-text-primary">
           {title}
         </h2>
-        {/* -mx-4 cancels the ghost button's own padding, so the link text lines up with the heading when it wraps. */}
-        <Button variant="ghost" className="-mx-4" asChild>
-          <Link href={moreHref}>{moreLabel}</Link>
-        </Button>
+        {/* A plain text link (it navigates), so it has no padding and lines up with the heading when it wraps. */}
+        <Link
+          href={moreHref}
+          className="focus-ring py-1 text-body-compact text-link hover:underline"
+        >
+          {moreLabel}
+        </Link>
       </div>
 
       {current === null ? (
