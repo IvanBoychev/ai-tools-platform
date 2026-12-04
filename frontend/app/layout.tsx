@@ -31,8 +31,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <AuthProvider>
+            <a
+              href="#main"
+              className="focus-ring bg-layer px-4 py-2 text-body-compact text-link sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
+            >
+              Към съдържанието
+            </a>
             <Header />
-            <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">
+            <main
+              id="main"
+              tabIndex={-1}
+              className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 outline-none"
+            >
               {children}
             </main>
           </AuthProvider>

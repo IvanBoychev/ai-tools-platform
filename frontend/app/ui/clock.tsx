@@ -32,7 +32,7 @@ export default function Clock() {
 
   return (
     <time
-      className="hidden min-w-44 text-right text-sm tabular-nums text-zinc-500 sm:inline-block dark:text-zinc-400"
+      className="hidden min-w-44 text-right text-helper tabular-nums text-shell-text-muted lg:inline-block"
       suppressHydrationWarning
     >
       {seconds === null ? "" : formatter.format(new Date(seconds * 1000))}

@@ -4,57 +4,34 @@ import Link from "next/link";
 
 import { useAuth } from "@/app/auth-provider";
 import Clock from "@/app/ui/clock";
+import MainNav from "@/app/ui/main-nav";
+import MobileNav from "@/app/ui/mobile-nav";
+import UserMenu from "@/app/ui/user-menu";
 
+/**
+ * App shell top bar (48 px). Logged out or still loading: the platform name
+ * only. The fixed height means nothing jumps when the auth state resolves.
+ */
 export default function Header() {
-  const { status, user, logout } = useAuth();
+  const { status } = useAuth();
+  const authenticated = status === "authenticated";
 
   return (
-    <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-4">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          AI инструменти
-        </Link>
-
-        {/* Reserve the space while loading so the header does not jump. */}
-        <div className="flex min-h-9 items-center gap-4">
+    <header className="h-12 bg-shell text-text-on-color">
+      <div className="mx-auto flex h-full w-full max-w-328 items-center justify-between px-4 lg:px-8">
+        <div className="flex items-center">
+          <MobileNav />
+          <Link
+            href={authenticated ? "/dashboard" : "/"}
+            className="focus-ring flex h-12 items-center text-body-compact font-semibold text-text-on-color lg:pr-8"
+          >
+            AI Tools
+          </Link>
+          <MainNav />
+        </div>
+        <div className="flex items-center gap-4">
           <Clock />
-          {status === "authenticated" && user && (
-            <>
-              <Link
-                href="/tools"
-                className="text-sm font-medium hover:underline"
-              >
-                Инструменти
-              </Link>
-              <Link
-                href="/dashboard"
-                className="text-sm font-medium hover:underline"
-              >
-                Табло
-              </Link>
-              <span className="text-sm text-zinc-700 dark:text-zinc-300">
-                {user.name}{" "}
-                <span className="text-zinc-500 dark:text-zinc-400">
-                  (ID: {user.id})
-                </span>
-              </span>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-              >
-                Изход
-              </button>
-            </>
-          )}
-          {status === "guest" && (
-            <Link
-              href="/login"
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-            >
-              Вход
-            </Link>
-          )}
+          <UserMenu />
         </div>
       </div>
     </header>
