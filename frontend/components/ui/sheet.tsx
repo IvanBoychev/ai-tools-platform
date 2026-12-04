@@ -89,7 +89,25 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1 p-4 pr-14", className)}
+      className={cn("flex shrink-0 flex-col gap-1 p-4 pr-14", className)}
+      {...props}
+    />
+  );
+}
+
+/**
+ * Scrollable middle part of a sheet. The header (title) and the close button stay
+ * put; this part scrolls when the viewport is short (e.g. 200 % zoom). `min-h-0`
+ * is what lets a flex child shrink below its content so `overflow-y-auto` works.
+ */
+function SheetBody({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="sheet-body"
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto",
+        className,
+      )}
       {...props}
     />
   );
@@ -137,6 +155,7 @@ export {
   SheetClose,
   SheetContent,
   SheetHeader,
+  SheetBody,
   SheetFooter,
   SheetTitle,
   SheetDescription,

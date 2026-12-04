@@ -31,3 +31,4 @@ desktop.ini
 
 # Local Claude Code settings (personal permissions are not shared)
 .claude/settings.local.json
+e2e/screenshots/

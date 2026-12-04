@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { ApiClient } from '../support/api';
+import { allowErrors, expect, guardContext, test } from '../support/fixtures';
 import { authFile } from '../support/users';
 
 // Seeded by CategorySeeder.
@@ -18,7 +19,11 @@ async function searchFor(page: Page, text: string): Promise<void> {
 }
 
 test.describe('tool lifecycle (frontend role)', () => {
-  test.use({ storageState: authFile('frontend') });
+  test.use({
+    storageState: authFile('frontend'),
+    // The test opens the deleted tool on purpose: GET /api/tools/{id} → 404.
+    expectedConsoleErrors: allowErrors(/status of 404.*\/api\/tools\/\d+:\d/),
+  });
 
   let createdId: number | null = null;
 
@@ -122,7 +127,7 @@ test.describe('edit and delete permissions', () => {
     page,
     browser,
     baseURL,
-  }) => {
+  }, testInfo) => {
     // A user who is neither: sees the tool, but no actions.
     await page.goto(`/tools/${toolId}`);
     await expect(page.getByRole('heading', { level: 1, name: toolName })).toBeVisible();
@@ -133,11 +138,13 @@ test.describe('edit and delete permissions', () => {
     // owner. Without these, "count 0" could also mean "the page never loaded".
     for (const role of ['frontend', 'owner'] as const) {
       const context = await browser.newContext({ baseURL, storageState: authFile(role) });
+      const guard = guardContext(context, testInfo); // hand-made context: same console guard
       const other = await context.newPage();
       await other.goto(`/tools/${toolId}`);
       await expect(other.getByRole('heading', { level: 1, name: toolName })).toBeVisible();
       await expect(other.getByRole('link', { name: 'Редактирай' })).toBeVisible();
       await expect(other.getByRole('button', { name: 'Изтрий', exact: true })).toBeVisible();
+      await guard.finish();
       await context.close();
     }
   });

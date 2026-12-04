@@ -10,6 +10,7 @@ import { ThemeFieldset } from "@/app/ui/theme-choice";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetFooter,
   SheetHeader,
@@ -69,59 +70,61 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
             </RoleTag>
           </SheetHeader>
 
-          <nav aria-label="Основно меню">
-            <ul>
-              {navItemsFor(user.role.value).map((item) => {
-                const active = pathname !== null && isActive(pathname, item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      onClick={close}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        linkBase,
-                        active
-                          ? "border-shell-active bg-layer-hover"
-                          : "border-transparent",
-                      )}
-                    >
-                      {item.label}
-                    </Link>
-                  </li>
-                );
-              })}
-              <li>
-                <Link
-                  href="/profile"
-                  onClick={close}
-                  aria-current={profileActive ? "page" : undefined}
-                  className={cn(
-                    linkBase,
-                    profileActive
-                      ? "border-shell-active bg-layer-hover"
-                      : "border-transparent",
-                  )}
-                >
-                  Профил
-                </Link>
-              </li>
-            </ul>
-          </nav>
+          <SheetBody>
+            <nav aria-label="Основно меню">
+              <ul>
+                {navItemsFor(user.role.value).map((item) => {
+                  const active = pathname !== null && isActive(pathname, item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={close}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          linkBase,
+                          active
+                            ? "border-shell-active bg-layer-hover"
+                            : "border-transparent",
+                        )}
+                      >
+                        {item.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+                <li>
+                  <Link
+                    href="/profile"
+                    onClick={close}
+                    aria-current={profileActive ? "page" : undefined}
+                    className={cn(
+                      linkBase,
+                      profileActive
+                        ? "border-shell-active bg-layer-hover"
+                        : "border-transparent",
+                    )}
+                  >
+                    Профил
+                  </Link>
+                </li>
+              </ul>
+            </nav>
 
-          <ThemeFieldset />
+            <ThemeFieldset />
 
-          <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                close();
-                void logout();
-              }}
-            >
-              Изход
-            </Button>
-          </SheetFooter>
+            <SheetFooter>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  close();
+                  void logout();
+                }}
+              >
+                Изход
+              </Button>
+            </SheetFooter>
+          </SheetBody>
         </SheetContent>
       </Sheet>
     </div>

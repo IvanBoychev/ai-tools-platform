@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) and Stage 4b (tool detail, delete alertdialog, form, category dialog, toasts) implemented; Stage 5 *(planned)*.
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) and Stage 4b (tool detail, delete alertdialog, form, category dialog, toasts) and Stage 5 (axe a11y scans in light/dark, role-nav + theme e2e, console-error guard, screenshots project) implemented.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
@@ -19,7 +19,7 @@ frontend/app/            auth-provider.tsx (useAuth), ui/ (header, main-nav, use
 frontend/components/     theme-provider.tsx (next-themes), ui/ (Button, field, Tag/RoleTag, Tile, Dialog, AlertDialog, Sheet, DropdownMenu, Sonner)
 docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
 docs/                    setup/, specs/, architecture/, decisions.md
-e2e/                     Playwright smoke tests, run on the Windows host (see README.md there)
+e2e/                     Playwright smoke tests, run on the Windows host (see README.md there); axe scans, console-error guard (support/fixtures.ts), `npm run screenshots`
 .mcp.json                MCP servers (Laravel Boost via the backend container)
 .env.example             Compose variables (copy to .env)
 ```
@@ -111,4 +111,5 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - UI rules (Day 3): Carbon-style design system in `docs/specs/day-3-ui.md` ("Design system"). Components use **semantic tokens only** (`bg-layer`, `text-text-primary`, ...), no hex and no Tailwind palette colours outside `globals.css`; **at most one primary button per view**; square corners (tags are pills); theme System/Light/Dark via `next-themes` (`data-theme`). New shadcn components: after `shadcn add`, restyle to these rules and make sure `lib/utils.ts` still uses `clsx` + `tailwind-merge` (not the `cn` npm package).
 - Users (Day 3 Stage 3): `GET /api/users` is owner-only (`UserPolicy::viewAny` via route `->can()`); the `/users` page always asks the API and shows the 403 view from its answer (no client role check). `GET /api/tools?mine=1` = own tools, validated `boolean` (only `1`/`0`), AND with the other filters.
 - Product name (Day 3 Stage 4a): „AI инструменти“ everywhere in the UI (top bar, titles, login); the tools list h1 is „Инструменти“ (same as its nav item). Tool tiles have no image. The Day 1 `role-actions.ts` dashboard buttons are gone (primary button, section links and nav replace them).
+- E2E guard (Day 3 Stage 5): e2e tests import `test` from `e2e/support/fixtures.ts`; any console error or page error fails the test. Expected errors are declared per test with `allowErrors(...)` (status + URL), never globally; details in `docs/decisions.md`.
 - No subagents yet; consider read-only review agents (e.g. security-reviewer) from Day 3.

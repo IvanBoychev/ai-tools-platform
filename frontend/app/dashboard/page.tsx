@@ -98,7 +98,8 @@ function ToolSection({
         <h2 id={id} className="text-heading-02 text-text-primary">
           {title}
         </h2>
-        <Button variant="ghost" asChild>
+        {/* -mx-4 cancels the ghost button's own padding, so the link text lines up with the heading when it wraps. */}
+        <Button variant="ghost" className="-mx-4" asChild>
           <Link href={moreHref}>{moreLabel}</Link>
         </Button>
       </div>

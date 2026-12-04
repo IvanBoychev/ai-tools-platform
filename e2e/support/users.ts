@@ -23,6 +23,18 @@ export const USERS: TestUser[] = [
 // Same password for all seeded users; override only if the seeder ever changes.
 export const PASSWORD = process.env.E2E_PASSWORD ?? 'password';
 
+/**
+ * Opens /login and waits until the guest session probe (GET /api/user → 401)
+ * has finished. The probe starts a session and sets cookies; if the form is
+ * submitted while it is still in flight, its Set-Cookie replaces the session
+ * AFTER the CSRF token was fetched → 419 (the app retries and recovers, but the
+ * console guard rightly reports it). A human cannot type that fast.
+ */
+export async function gotoLogin(page: import('@playwright/test').Page): Promise<void> {
+  await page.goto('/login');
+  await page.waitForLoadState('networkidle');
+}
+
 /** Where the logged-in browser state (cookies) of a role is stored. */
 export function authFile(role: RoleValue): string {
   return path.join(__dirname, '..', '.auth', `${role}.json`);
