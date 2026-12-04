@@ -15,8 +15,10 @@ import {
   Loading,
   NotFound,
 } from "../status-views";
-import { BADGE_CLASS } from "../tool-card";
 import DeleteTool from "./delete-tool";
+
+// Old style, replaced in Stage 4b with the Tag component.
+const BADGE_CLASS = "rounded bg-zinc-200 px-1.5 py-0.5 text-xs dark:bg-zinc-800";
 
 type DetailError = "not-found" | "network" | "other";
 

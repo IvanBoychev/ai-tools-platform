@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/field";
 import type { Category, RoleOption, Tag } from "@/lib/types";
 
 import { hasFilters, type Filters } from "./query";
@@ -11,9 +13,6 @@ export type FilterOptions = {
   categories: Category[];
   tags: Tag[];
 };
-
-const SELECT_CLASS =
-  "rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -51,6 +50,12 @@ export default function FilterBar({
     }
   }
 
+  // Below lg the selects hide behind the "Филтри" button; from lg up they are always shown.
+  const [open, setOpen] = useState(false);
+  const activeCount = [filters.role, filters.category, filters.tag].filter(
+    (value) => value !== "",
+  ).length;
+
   // Debounce: apply the typed text 300 ms after the last keystroke.
   useEffect(() => {
     const trimmed = text.trim();
@@ -62,78 +67,97 @@ export default function FilterBar({
   }, [text, filters.search, onSearch]);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={120}
-          placeholder="Търси по име…"
-          aria-label="Търсене по име"
-          className="min-w-48 flex-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-        />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-4">
+        <Field label="Търсене по име" className="min-w-48 flex-1">
+          <Input
+            onBackground
+            type="search"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            maxLength={120}
+            placeholder="Търси по име…"
+          />
+        </Field>
 
-        <select
-          value={filters.role}
-          onChange={(event) => onChange({ role: event.target.value })}
-          aria-label="Роля"
-          className={SELECT_CLASS}
+        <Button
+          variant="secondary"
+          className="lg:hidden"
+          aria-expanded={open}
+          aria-controls="filter-selects"
+          onClick={() => setOpen((value) => !value)}
         >
-          <option value="">Всички роли</option>
-          {options.roles.map((role) => (
-            <option key={role.value} value={role.value}>
-              {role.label}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={filters.category}
-          onChange={(event) => onChange({ category: event.target.value })}
-          aria-label="Категория"
-          className={SELECT_CLASS}
-        >
-          <option value="">Всички категории</option>
-          {options.categories.map((category) => (
-            <option key={category.id} value={category.slug}>
-              {category.name}
-              {category.tools_count !== undefined &&
-                ` (${category.tools_count})`}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={filters.tag}
-          onChange={(event) => onChange({ tag: event.target.value })}
-          aria-label="Таг"
-          className={SELECT_CLASS}
-        >
-          <option value="">Всички тагове</option>
-          {options.tags.map((tag) => (
-            <option key={tag.id} value={tag.slug}>
-              {tag.name}
-            </option>
-          ))}
-        </select>
-
-        {(hasFilters(filters) || text !== "") && (
-          <button
-            type="button"
-            onClick={() => {
-              setText("");
-              onClear();
-            }}
-            className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            Изчисти филтрите
-          </button>
-        )}
+          {activeCount > 0 ? `Филтри (${activeCount})` : "Филтри"}
+        </Button>
       </div>
 
+      <div
+        id="filter-selects"
+        className={`${open ? "grid" : "hidden"} gap-4 sm:grid-cols-3 lg:grid`}
+      >
+        <Field label="Роля">
+          <Select
+            onBackground
+            value={filters.role}
+            onChange={(event) => onChange({ role: event.target.value })}
+          >
+            <option value="">Всички роли</option>
+            {options.roles.map((role) => (
+              <option key={role.value} value={role.value}>
+                {role.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="Категория">
+          <Select
+            onBackground
+            value={filters.category}
+            onChange={(event) => onChange({ category: event.target.value })}
+          >
+            <option value="">Всички категории</option>
+            {options.categories.map((category) => (
+              <option key={category.id} value={category.slug}>
+                {category.name}
+                {category.tools_count !== undefined &&
+                  ` (${category.tools_count})`}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="Таг">
+          <Select
+            onBackground
+            value={filters.tag}
+            onChange={(event) => onChange({ tag: event.target.value })}
+          >
+            <option value="">Всички тагове</option>
+            {options.tags.map((tag) => (
+              <option key={tag.id} value={tag.slug}>
+                {tag.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      {(hasFilters(filters) || text !== "") && (
+        <Button
+          variant="ghost"
+          className="self-start"
+          onClick={() => {
+            setText("");
+            onClear();
+          }}
+        >
+          Изчисти филтрите
+        </Button>
+      )}
+
       {optionsFailed && (
-        <p className="text-sm text-zinc-500">
+        <p className="text-helper text-text-secondary">
           Филтрите не можаха да се заредят.
         </p>
       )}

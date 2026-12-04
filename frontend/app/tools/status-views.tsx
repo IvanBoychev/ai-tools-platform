@@ -1,21 +1,68 @@
+import { CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
-export const LINK_BUTTON_CLASS =
-  "rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+import { Button, buttonVariants } from "@/components/ui/button";
+
+// Tool detail still uses this until Stage 4b.
+export const LINK_BUTTON_CLASS = buttonVariants({ variant: "secondary" });
 
 export function Loading() {
-  return <p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>;
+  return (
+    <p role="status" className="text-body-compact text-text-secondary">
+      Зареждане…
+    </p>
+  );
+}
+
+/** Placeholder tiles with the same grid as ToolGrid while a list loads. */
+export function ToolGridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div role="status">
+      <span className="sr-only">Зареждане…</span>
+      <div aria-hidden className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: count }, (_, index) => (
+          <div
+            key={index}
+            className="h-36 animate-pulse bg-layer motion-reduce:animate-none"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Inline notification: icon + text (never colour alone), optional action below. */
+export function InlineError({
+  children,
+  action,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-4 border-l-4 border-error bg-layer p-4"
+    >
+      <p className="flex items-start gap-2 text-body-compact text-text-primary">
+        <CircleAlertIcon aria-hidden className="mt-px size-4 shrink-0 text-error" />
+        <span>{children}</span>
+      </p>
+      {action}
+    </div>
+  );
 }
 
 export function NotFound() {
   return (
-    <div className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="text-heading-03 text-text-primary">
         Инструментът не е намерен.
       </h1>
-      <Link href="/tools" className={LINK_BUTTON_CLASS}>
-        ← Всички инструменти
-      </Link>
+      <Button variant="secondary" asChild>
+        <Link href="/tools">Всички инструменти</Link>
+      </Button>
     </div>
   );
 }
@@ -28,7 +75,7 @@ export function Forbidden({
   title = "Нямаш права да редактираш този инструмент.",
   description = "Само създателят му и собственикът могат да го променят.",
   backHref = "/tools",
-  backLabel = "← Всички инструменти",
+  backLabel = "Всички инструменти",
 }: {
   title?: string;
   description?: string;
@@ -36,12 +83,12 @@ export function Forbidden({
   backLabel?: string;
 }) {
   return (
-    <div className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">{description}</p>
-      <Link href={backHref} className={LINK_BUTTON_CLASS}>
-        {backLabel}
-      </Link>
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="text-heading-03 text-text-primary">{title}</h1>
+      <p className="text-body text-text-secondary">{description}</p>
+      <Button variant="secondary" asChild>
+        <Link href={backHref}>{backLabel}</Link>
+      </Button>
     </div>
   );
 }
@@ -54,14 +101,14 @@ export function ErrorBox({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-start gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+    <InlineError
+      action={
+        <Button variant="secondary" onClick={onRetry}>
+          Опитай отново
+        </Button>
+      }
     >
       {network ? "Няма връзка със сървъра." : "Възникна грешка. Опитай отново."}
-      <button type="button" onClick={onRetry} className={LINK_BUTTON_CLASS}>
-        Опитай отново
-      </button>
-    </div>
+    </InlineError>
   );
 }

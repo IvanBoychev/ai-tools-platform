@@ -23,11 +23,14 @@ import { cn } from "@/lib/utils";
 const linkBase =
   "focus-ring flex min-h-10 items-center border-l-2 px-4 text-body-compact text-text-primary hover:bg-layer-hover";
 
-/** Menu button + sheet (< lg): same nav items, profile, theme, logout. */
-export default function MobileNav() {
+/**
+ * Menu button + sheet (< lg): same nav items, profile, theme, logout.
+ * `pathname` is null in the Suspense fallback: same markup, no active state.
+ */
+export function MobileNavView({ pathname }: { pathname: string | null }) {
   const { user, logout } = useAuth();
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const profileActive = pathname !== null && isActive(pathname, "/profile");
 
   if (!user) {
     return null;
@@ -69,7 +72,7 @@ export default function MobileNav() {
           <nav aria-label="Основно меню">
             <ul>
               {navItemsFor(user.role.value).map((item) => {
-                const active = isActive(pathname, item.href);
+                const active = pathname !== null && isActive(pathname, item.href);
                 return (
                   <li key={item.href}>
                     <Link
@@ -92,12 +95,10 @@ export default function MobileNav() {
                 <Link
                   href="/profile"
                   onClick={close}
-                  aria-current={
-                    isActive(pathname, "/profile") ? "page" : undefined
-                  }
+                  aria-current={profileActive ? "page" : undefined}
                   className={cn(
                     linkBase,
-                    isActive(pathname, "/profile")
+                    profileActive
                       ? "border-shell-active bg-layer-hover"
                       : "border-transparent",
                   )}
@@ -125,4 +126,9 @@ export default function MobileNav() {
       </Sheet>
     </div>
   );
+}
+
+/** Reads the pathname, so it must render inside <Suspense> (see header.tsx). */
+export default function MobileNav() {
+  return <MobileNavView pathname={usePathname()} />;
 }

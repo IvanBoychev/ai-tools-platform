@@ -13,14 +13,14 @@ test.describe('dashboard per role', () => {
         const greeting = page.getByRole('heading', { level: 1 });
         await expect(greeting).toContainText(`Здравей, ${user.name}!`);
 
-        // The role label is asserted INSIDE the greeting heading, not anywhere
-        // in <main>: other text on the page can contain the same words
-        // (e.g. the category „Тестване и QA“ contains „QA“), which would make
-        // a page-wide check always pass.
-        // TODO(Day 3, Stage 4): the redesign moves the role into a role tag next
-        // to the heading. Update this assertion to target the greeting block
-        // (h1 + role tag), and keep it scoped to that block.
-        await expect(greeting).toContainText(user.label);
+        // The role label is asserted INSIDE the greeting block (h1 + role tag),
+        // not anywhere in <main>: other text on the page can contain the same
+        // words (e.g. the category „Тестване и QA“ contains „QA“, and tool
+        // tiles show role tags), which would make a page-wide check always pass.
+        const greetingBlock = page.getByRole('region', {
+          name: `Здравей, ${user.name}!`,
+        });
+        await expect(greetingBlock).toContainText(user.label);
       });
     });
   }

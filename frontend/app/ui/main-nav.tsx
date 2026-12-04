@@ -7,10 +7,12 @@ import { useAuth } from "@/app/auth-provider";
 import { isActive, navItemsFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-/** Desktop nav (lg+). The mobile sheet reads the same config. */
-export default function MainNav() {
+/**
+ * Desktop nav (lg+). The mobile sheet reads the same config.
+ * `pathname` is null in the Suspense fallback: same links, no active state.
+ */
+export function MainNavView({ pathname }: { pathname: string | null }) {
   const { user } = useAuth();
-  const pathname = usePathname();
 
   if (!user) {
     return null;
@@ -20,7 +22,7 @@ export default function MainNav() {
     <nav aria-label="Основно меню" className="hidden lg:block">
       <ul className="flex">
         {navItemsFor(user.role.value).map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = pathname !== null && isActive(pathname, item.href);
           return (
             <li key={item.href}>
               <Link
@@ -41,4 +43,12 @@ export default function MainNav() {
       </ul>
     </nav>
   );
+}
+
+/**
+ * usePathname() is dynamic data under cacheComponents, so this must render
+ * inside <Suspense> (see header.tsx); the fallback is `MainNavView` with null.
+ */
+export default function MainNav() {
+  return <MainNavView pathname={usePathname()} />;
 }

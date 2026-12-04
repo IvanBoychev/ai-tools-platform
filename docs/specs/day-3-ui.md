@@ -166,7 +166,7 @@ Commit: `feat: design tokens, theming and base UI components`
 
 ### Stage 2: app shell and navigation (effort medium, Boost off)
 
-- **Top bar** (48 px, `shell` colour): platform name „AI Tools“ (link to dashboard), nav links, user menu on the right. Active link: white text + 2px `shell-active` underline + `aria-current="page"`.
+- **Top bar** (48 px, `shell` colour): platform name „AI инструменти“ (link to dashboard), nav links, user menu on the right. Active link: white text + 2px `shell-active` underline + `aria-current="page"`.
 - **Nav config** in `lib/navigation.ts`: `{ href, label, roles?: Role[] }`; no `roles` = everyone. Items: „Табло“ `/dashboard`, „Инструменти“ `/tools`, „Потребители“ `/users` (`['owner']`). One source for desktop and mobile.
 - **User menu** (DropdownMenu): trigger = user name; items: name, email and role tag (non-interactive header), „Профил“ `/profile`, „Тема“ (radio group: Системна / Светла / Тъмна), „Изход“. Keep the Day 1 live bg-BG clock in the top bar on `lg+` only; the user ID moves into the menu header.
 - **Mobile (< lg):** menu button (`aria-label="Меню"`, `aria-expanded`) opens a Sheet from the left with the same nav items, the theme choice, „Профил“, „Изход“. The sheet closes on navigation.

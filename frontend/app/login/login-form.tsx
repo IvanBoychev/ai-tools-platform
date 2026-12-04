@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/app/auth-provider";
+import { InlineError } from "@/app/tools/status-views";
+import { Button } from "@/components/ui/button";
+import { Field, Input } from "@/components/ui/field";
 import { api, TooManyRequestsError, ValidationError } from "@/lib/api";
 
 /** Maps an error thrown by the API client to a Bulgarian message. */
@@ -60,45 +63,25 @@ export default function LoginForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {error && (
-        <div
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
-        >
-          {error}
-        </div>
-      )}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      {error && <InlineError>{error}</InlineError>}
 
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Имейл
-        <input
-          type="email"
-          name="email"
-          autoComplete="email"
-          required
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base font-normal dark:border-zinc-700 dark:bg-zinc-900"
-        />
-      </label>
+      <Field label="Имейл">
+        <Input type="email" name="email" autoComplete="email" required />
+      </Field>
 
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Парола
-        <input
+      <Field label="Парола">
+        <Input
           type="password"
           name="password"
           autoComplete="current-password"
           required
-          className="rounded-md border border-zinc-300 bg-white px-3 py-2 text-base font-normal dark:border-zinc-700 dark:bg-zinc-900"
         />
-      </label>
+      </Field>
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-      >
+      <Button type="submit" size="lg" disabled={pending}>
         {pending ? "Влизане…" : "Вход"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -1,54 +1,42 @@
-import Link from "next/link";
-
+import { ClickableTile } from "@/components/ui/tile";
+import { RoleTag, Tag } from "@/components/ui/tag";
 import type { ToolListItem } from "@/lib/types";
 
-export const BADGE_CLASS =
-  "rounded bg-zinc-200 px-1.5 py-0.5 text-xs dark:bg-zinc-800";
+const MAX_ROLE_TAGS = 3;
 
+/** One tool as a clickable tile: the whole tile is the link (no nested interactive elements). */
 export default function ToolCard({ tool }: { tool: ToolListItem }) {
+  const shownRoles = tool.roles.slice(0, MAX_ROLE_TAGS);
+  const hiddenRoles = tool.roles.length - shownRoles.length;
+
   return (
-    <Link
-      href={`/tools/${tool.id}`}
-      className="flex flex-col overflow-hidden rounded-md border border-zinc-300 hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500"
-    >
-      <div className="aspect-video bg-zinc-100 dark:bg-zinc-900">
-        {tool.image ? (
-          // Plain <img>: the URL is an absolute API URL (spec), not optimized by next/image.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={tool.image.url}
-            alt={`Снимка на ${tool.name}`}
-            loading="lazy"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-xs text-zinc-500">
-            Няма снимка
+    <ClickableTile href={`/tools/${tool.id}`} className="flex h-full flex-col gap-2">
+      <h3 className="text-heading-01">{tool.name}</h3>
+      <p className="line-clamp-2 text-body-compact text-text-secondary">
+        {tool.description}
+      </p>
+      <div className="mt-auto flex flex-col gap-2 pt-2">
+        {tool.categories.length > 0 && (
+          <p className="text-helper text-text-secondary">
+            {tool.categories.map((category) => category.name).join(", ")}
+          </p>
+        )}
+        {tool.roles.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {shownRoles.map((role) => (
+              <RoleTag key={role.value} role={role.value}>
+                {role.label}
+              </RoleTag>
+            ))}
+            {hiddenRoles > 0 && (
+              <Tag>
+                <span aria-hidden>+{hiddenRoles}</span>
+                <span className="sr-only">още {hiddenRoles} роли</span>
+              </Tag>
+            )}
           </div>
         )}
       </div>
-
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <h2 className="font-semibold">{tool.name}</h2>
-        <p className="line-clamp-3 text-sm text-zinc-600 dark:text-zinc-400">
-          {tool.description}
-        </p>
-        <div className="mt-auto flex flex-wrap gap-1 pt-1">
-          {tool.categories.map((category) => (
-            <span
-              key={`c${category.id}`}
-              className="rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-900 dark:bg-blue-950 dark:text-blue-200"
-            >
-              {category.name}
-            </span>
-          ))}
-          {tool.roles.map((role) => (
-            <span key={role.value} className={BADGE_CLASS}>
-              {role.label}
-            </span>
-          ))}
-        </div>
-      </div>
-    </Link>
+    </ClickableTile>
   );
 }

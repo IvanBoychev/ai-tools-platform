@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { Loading } from "./status-views";
 import ToolsBrowser from "./tools-browser";
 
 export const metadata: Metadata = {
@@ -11,9 +12,7 @@ export const metadata: Metadata = {
 // Suspense boundary under cacheComponents.
 export default function ToolsPage() {
   return (
-    <Suspense
-      fallback={<p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>}
-    >
+    <Suspense fallback={<Loading />}>
       <ToolsBrowser />
     </Suspense>
   );

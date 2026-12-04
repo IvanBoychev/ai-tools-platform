@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { useAuth } from "@/app/auth-provider";
 import Clock from "@/app/ui/clock";
-import MainNav from "@/app/ui/main-nav";
-import MobileNav from "@/app/ui/mobile-nav";
+import MainNav, { MainNavView } from "@/app/ui/main-nav";
+import MobileNav, { MobileNavView } from "@/app/ui/mobile-nav";
 import UserMenu from "@/app/ui/user-menu";
 
 /**
@@ -20,14 +21,19 @@ export default function Header() {
     <header className="h-12 bg-shell text-text-on-color">
       <div className="mx-auto flex h-full w-full max-w-328 items-center justify-between px-4 lg:px-8">
         <div className="flex items-center">
-          <MobileNav />
+          {/* usePathname() needs Suspense under cacheComponents; the fallback is the same markup without the active state, so nothing shifts. */}
+          <Suspense fallback={<MobileNavView pathname={null} />}>
+            <MobileNav />
+          </Suspense>
           <Link
             href={authenticated ? "/dashboard" : "/"}
             className="focus-ring flex h-12 items-center text-body-compact font-semibold text-text-on-color lg:pr-8"
           >
-            AI Tools
+            AI инструменти
           </Link>
-          <MainNav />
+          <Suspense fallback={<MainNavView pathname={null} />}>
+            <MainNav />
+          </Suspense>
         </div>
         <div className="flex items-center gap-4">
           <Clock />

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useRequireAuth } from "@/app/use-require-auth";
+import { Button } from "@/components/ui/button";
 import {
   api,
   ApiError,
@@ -22,6 +23,7 @@ import {
   type Filters,
 } from "./query";
 import Pagination from "./pagination";
+import { InlineError, Loading, ToolGridSkeleton } from "./status-views";
 import ToolGrid from "./tool-grid";
 
 type LoadError = "invalid" | "network" | "other";
@@ -34,9 +36,6 @@ type ListResult = {
 };
 
 const NO_OPTIONS: FilterOptions = { roles: [], categories: [], tags: [] };
-
-const BUTTON_CLASS =
-  "rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
 
 const ERROR_MESSAGES: Record<LoadError, string> = {
   invalid: "Невалиден филтър в адреса.",
@@ -160,7 +159,7 @@ export default function ToolsBrowser() {
   );
 
   if (status !== "authenticated") {
-    return <p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>;
+    return <Loading />;
   }
 
   const current = result?.key === key ? result : null;
@@ -170,24 +169,19 @@ export default function ToolsBrowser() {
   const error = current?.error ?? null;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            AI инструменти
-          </h1>
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-heading-03 text-text-primary">Инструменти</h1>
           {shown && (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-body-compact text-text-secondary">
               Намерени: {shown.meta.total}
             </p>
           )}
         </div>
-        <Link
-          href="/tools/new"
-          className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          Добави инструмент
-        </Link>
+        <Button size="lg" asChild>
+          <Link href="/tools/new">Добави инструмент</Link>
+        </Button>
       </div>
 
       <FilterBar
@@ -200,38 +194,42 @@ export default function ToolsBrowser() {
       />
 
       {error ? (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
+        <InlineError
+          action={
+            error === "invalid" ? (
+              <Button variant="ghost" onClick={handleClear}>
+                Изчисти филтрите
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => setReload((count) => count + 1)}
+              >
+                Опитай отново
+              </Button>
+            )
+          }
         >
           {ERROR_MESSAGES[error]}
-          {error === "invalid" ? (
-            <button type="button" onClick={handleClear} className={BUTTON_CLASS}>
-              Изчисти филтрите
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setReload((count) => count + 1)}
-              className={BUTTON_CLASS}
-            >
-              Опитай отново
-            </button>
-          )}
-        </div>
+        </InlineError>
       ) : shown === null ? (
-        <p className="text-zinc-600 dark:text-zinc-400">Зареждане…</p>
+        <ToolGridSkeleton />
       ) : shown.data.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 text-zinc-600 dark:text-zinc-400">
+        <div className="flex flex-col items-start gap-4">
           {hasFilters(filters) ? (
             <>
-              <p>Няма инструменти по тези филтри.</p>
-              <button type="button" onClick={handleClear} className={BUTTON_CLASS}>
+              <p className="text-body text-text-secondary">
+                Няма инструменти по тези филтри.
+              </p>
+              <Button variant="ghost" onClick={handleClear}>
                 Изчисти филтрите
-              </button>
+              </Button>
             </>
           ) : (
-            <p>Още няма добавени инструменти.</p>
+            // No second primary button: the page header already has one.
+            <p className="text-body text-text-secondary">
+              Още няма добавени инструменти.
+            </p>
           )}
         </div>
       ) : (

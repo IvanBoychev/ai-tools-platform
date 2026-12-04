@@ -2,7 +2,7 @@ import type { ToolListItem } from "@/lib/types";
 
 import ToolCard from "./tool-card";
 
-/** The cards grid, shared by /tools and /profile. `busy` dims it while a new page loads. */
+/** The tiles grid (1 / 2 / 3 columns), shared by /tools, /dashboard and /profile. `busy` dims it while a new page loads. */
 export default function ToolGrid({
   tools,
   busy = false,
@@ -13,7 +13,7 @@ export default function ToolGrid({
   return (
     <div
       aria-busy={busy}
-      className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${busy ? "opacity-60" : ""}`}
+      className={`grid gap-4 md:grid-cols-2 lg:grid-cols-3 ${busy ? "opacity-60" : ""}`}
     >
       {tools.map((tool) => (
         <ToolCard key={tool.id} tool={tool} />
