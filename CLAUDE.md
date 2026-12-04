@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) implemented; Stage 4b (tool detail, delete dialog, form, category dialog, toasts) and Stage 5 *(planned)*; tool detail and form are still old-style until 4b.
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) and Stage 4b (tool detail, delete alertdialog, form, category dialog, toasts) implemented; Stage 5 *(planned)*.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
@@ -16,7 +16,7 @@ frontend/lib/api.ts      fetch wrapper: credentials, CSRF, typed 401/422/429 err
 frontend/lib/types.ts    shapes of the API JSON
 frontend/lib/navigation.ts  nav items + role filter + active-link check (desktop and mobile share it)
 frontend/app/            auth-provider.tsx (useAuth), ui/ (header, main-nav, user-menu, mobile-nav, theme-choice, clock), login/, dashboard/, profile/, users/ (owner), globals.css (ALL design tokens)
-frontend/components/     theme-provider.tsx (next-themes), ui/ (Button, field, Tag/RoleTag, Tile, Dialog, Sheet, DropdownMenu, Sonner)
+frontend/components/     theme-provider.tsx (next-themes), ui/ (Button, field, Tag/RoleTag, Tile, Dialog, AlertDialog, Sheet, DropdownMenu, Sonner)
 docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
 docs/                    setup/, specs/, architecture/, decisions.md
 e2e/                     Playwright smoke tests, run on the Windows host (see README.md there)

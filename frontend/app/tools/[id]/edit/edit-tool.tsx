@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -111,12 +112,17 @@ export default function EditTool() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href={`/tools/${tool.id}`} className="text-sm hover:underline">
-        ← Към инструмента
+      <Link
+        href={`/tools/${tool.id}`}
+        className="focus-ring inline-flex items-center gap-2 self-start text-body-compact text-link hover:underline"
+      >
+        <ArrowLeftIcon aria-hidden className="size-4" />
+        Към инструмента
       </Link>
       <ToolForm
         key={key}
         tool={tool}
+        cancelHref={`/tools/${tool.id}`}
         onSaved={(saved) => router.replace(`/tools/${saved.id}`)}
       />
     </div>

@@ -77,7 +77,7 @@ export default function UsersList() {
         title="Нямаш достъп до тази страница."
         description="Списъкът с потребители е само за собственика."
         backHref="/dashboard"
-        backLabel="← Към таблото"
+        backLabel="Към таблото"
       />
     );
   }

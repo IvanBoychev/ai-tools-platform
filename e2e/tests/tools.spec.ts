@@ -49,10 +49,11 @@ test.describe('tool lifecycle (frontend role)', () => {
       .getByRole('group', { name: 'Препоръчани роли' })
       .getByRole('checkbox', { name: 'Frontend', exact: true })
       .check();
-    await page.getByRole('button', { name: 'Добави инструмента' }).click();
+    await page.getByRole('button', { name: 'Добави инструмент' }).click();
 
-    // The app redirects to the detail page of the new tool.
+    // The app redirects to the detail page of the new tool and shows a toast.
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByText('Инструментът е добавен.')).toBeVisible();
     await expect(page).toHaveURL(/\/tools\/\d+$/);
     createdId = Number(new URL(page.url()).pathname.split('/').pop());
 
@@ -78,11 +79,13 @@ test.describe('tool lifecycle (frontend role)', () => {
     await card.click();
     await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
     await page.getByRole('button', { name: 'Изтрий', exact: true }).click();
-    await page
-      .getByRole('alertdialog', { name: 'Потвърждение за изтриване' })
-      .getByRole('button', { name: 'Да, изтрий' })
-      .click();
+    const dialog = page.getByRole('alertdialog', { name: `Да изтрием ли „${name}“?` });
+    await expect(dialog).toBeVisible();
+    // Focus starts on the safe action.
+    await expect(dialog.getByRole('button', { name: 'Отказ' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Изтрий', exact: true }).click();
     await expect(page).toHaveURL(/\/tools$/);
+    await expect(page.getByText('Инструментът е изтрит.')).toBeVisible();
 
     // It is gone: not in the list, and its page says "not found".
     await searchFor(page, name);

@@ -1,9 +1,12 @@
 "use client";
 
+import { XIcon } from "lucide-react";
 import { useState } from "react";
 
+import { FieldError, Input } from "@/components/ui/field";
+import { Tag } from "@/components/ui/tag";
+
 import { MAX_TAG_LENGTH, MAX_TAGS } from "./validation";
-import { INPUT_CLASS } from "./styles";
 
 export type TagAddResult = {
   tags: string[];
@@ -85,27 +88,27 @@ export default function TagInput({
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1" aria-label="Избрани тагове">
           {tags.map((tag) => (
-            <li
-              key={tag.toLowerCase()}
-              className="flex items-center gap-1 rounded border border-zinc-300 px-1.5 py-0.5 text-xs dark:border-zinc-700"
-            >
-              #{tag}
-              <button
-                type="button"
-                onClick={() => {
-                  onTagsChange(tags.filter((existing) => existing !== tag));
-                  setProblem(null);
-                }}
-                aria-label={`Премахни тага ${tag}`}
-                className="px-0.5 hover:text-red-600"
-              >
-                ×
-              </button>
+            <li key={tag.toLowerCase()}>
+              {/* On the page background `layer-2` would be invisible in light mode. */}
+              <Tag className="gap-1 border border-border-subtle bg-layer pr-1">
+                #{tag}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTagsChange(tags.filter((existing) => existing !== tag));
+                    setProblem(null);
+                  }}
+                  aria-label={`Премахни ${tag}`}
+                  className="focus-ring inline-flex size-4 items-center justify-center rounded-full hover:bg-layer-hover"
+                >
+                  <XIcon aria-hidden className="size-3" />
+                </button>
+              </Tag>
             </li>
           ))}
         </ul>
       )}
-      <input
+      <Input
         type="text"
         value={draft}
         onChange={(event) => onDraftChange(event.target.value)}
@@ -114,13 +117,9 @@ export default function TagInput({
         placeholder="Напиши таг и натисни Enter или запетая"
         aria-label="Нов таг"
         aria-invalid={message ? true : undefined}
-        className={INPUT_CLASS}
+        onBackground
       />
-      {message && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          {message}
-        </p>
-      )}
+      {message && <FieldError role="alert">{message}</FieldError>}
     </div>
   );
 }

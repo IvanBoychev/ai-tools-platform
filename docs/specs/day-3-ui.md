@@ -84,7 +84,7 @@ Pill, 24 px high, 12–14 px text, always with the role label (never colour alon
 | qa | `#9EF0F0` / `#004144` | `#004144` / `#9EF0F0` | 8.8 |
 | designer | `#E5E0DF` / `#3C3838` | `#3C3838` / `#E5E0DF` | 8.9 |
 
-Content tags (tool tags) use a neutral tag style (`layer-2` bg, `text-primary`), so they are visibly different from role tags.
+Content tags (tool tags) use a neutral tag style (`layer-2` bg, `text-primary`), so they are visibly different from role tags. Tags placed directly on the page background (tool detail, form chips) use `bg-layer` + `border-border-subtle` instead, because `layer-2` (`#F4F4F4`) equals the light page background and the tag would be invisible.
 
 ### Typography
 
@@ -159,8 +159,12 @@ Commit: `test: Playwright smoke tests (host e2e/)`
 - Base components in `components/ui/`: `Button` (4 variants, 2 sizes), field styles for `Input`/`Textarea`/`Select` (+ label, helper, error), `Tag` (role + neutral variants), `Tile` (static + clickable). `<Toaster />` in the root layout (toasts survive client navigation).
 - A temporary dev-only page is allowed for checking components and the font; delete it before the commit.
 
-Verification: `lint` + `typecheck`; existing pages still work (Playwright green); manual: toggle theme by changing the OS setting → page follows; no white flash on reload in dark; Bulgarian forms visible; grep for raw colours in components returns nothing new:
-`grep -rnE "#[0-9a-fA-F]{3,8}\b|\b(bg|text|border)-(gray|slate|zinc|neutral|blue|sky|red|green)-[0-9]" frontend/app frontend/components` (only `globals.css` may contain hex).
+Verification: `lint` + `typecheck`; existing pages still work (Playwright green); manual: toggle theme by changing the OS setting → page follows; no white flash on reload in dark; Bulgarian forms visible; grep for raw colours in components returns nothing. Run it **inside the container**, where the paths are `app` and `components` (not `frontend/app`: with repo-root paths the grep silently matches nothing). BusyBox `grep` has no `--exclude`, so filter with a pipe; only `globals.css` may contain hex or `rgb(`:
+```bash
+docker compose exec frontend grep -rnE "(zinc|gray|slate|neutral|stone|red|blue|sky|green|amber|emerald|rose)-[0-9]{2,3}" app components
+docker compose exec frontend sh -c 'grep -rnE "#[0-9a-fA-F]{3,8}\b|rgb\(" app components | grep -v "app/globals.css"'
+```
+Both must print nothing. Do not trust an empty result until the command has been seen to find a match once (e.g. temporarily search for a word that exists).
 
 Commit: `feat: design tokens, theming and base UI components`
 
@@ -197,12 +201,12 @@ Commit: `feat: users list for owner, own-tools filter, profile page`
 
 - **Dashboard:** greeting „Здравей, {name}!“ (`heading-04`) with the role tag next to it; primary button „Добави инструмент“; section „За твоята роля“ (up to 6 tiles from `?role={my role}`, link „Всички за ролята“ → `/tools?role=…`); section „Последно добавени“ (up to 6, link „Всички инструменти“). Review the Day 1 role buttons: keep those that lead to real pages, remove placeholders. Empty states per section.
 - **Tools list:** grid of clickable tiles (1 col < md, 2 cols md, 3 cols lg+). Tile: name (`heading-01`), description clamped to 2 lines (`text-secondary`), category as text, role tags (max 3 + „+N“). The whole tile is one link (no nested interactive elements). Toolbar: search always visible; on < lg the selects collapse behind a secondary button „Филтри“ with the active count, e.g. „Филтри (2)“; „Изчисти филтрите“ when any filter is active. Primary „Добави инструмент“ in the page header. Restyle pagination. URL stays the source of truth (Day 2).
-- **Tool detail:** text column max 70ch; images gallery; actions: „Редактирай“ (secondary) and „Изтрий“ (danger ghost) → delete **dialog** (copy table), focus returns to the trigger on cancel; toast after delete + redirect to `/tools`.
+- **Tool detail:** text column max 70ch; images gallery; actions: „Редактирай“ (secondary) and „Изтрий“ (danger ghost) → delete **alertdialog** (shadcn `AlertDialog`: `role="alertdialog"`, no close on overlay click, focus starts on „Отказ“; copy table), focus returns to the trigger on cancel; toast after delete + redirect to `/tools`.
 - **Form (new/edit):** Carbon fields; category select + ghost button „Нова категория“ → **dialog** with one field and „Добави категория“ / „Отказ“; on success the new category is selected and a toast shown; 422 errors shown inside the dialog. Tag chips as neutral dismissible tags (accessible remove button „Премахни {tag}“). Image previews as square thumbnails. Buttons: primary „Добави инструмент“ / „Запази промените“, secondary „Отказ“. Toast after save; keep the double-submit guard.
 - **Error, 403, 404, loading views:** restyle with tokens; loading may use skeleton tiles.
 - **Login page:** restyle (single centred column, max 400 px, platform name, form, Bulgarian errors unchanged).
 
-Verification: lint + typecheck + Playwright green (update selectors only if accessible names changed, and say which); manual checklist at 375 / 768 / 1280 px in both themes: dashboard, list (filters collapse), detail, delete dialog, form + category dialog, toasts appear with the right verb.
+Verification: lint + typecheck + Playwright green (update selectors only if accessible names changed, and say which); the two colour greps from Stage 1 print nothing; manual checklist at 375 / 768 / 1280 px in both themes: dashboard, list (filters collapse), detail, delete dialog, form + category dialog, toasts appear with the right verb.
 
 Commit: `feat: redesign dashboard, tools screens and dialogs`
 

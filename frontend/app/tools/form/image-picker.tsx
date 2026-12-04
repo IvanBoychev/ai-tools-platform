@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ToolImage } from "@/lib/types";
 
-import { SECONDARY_BUTTON_CLASS } from "./styles";
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+
 import { checkImageFile, MAX_IMAGES } from "./validation";
 
 export type NewFile = { key: number; file: File };
@@ -110,19 +112,21 @@ export default function ImagePicker({
     }
   }
 
+
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {existing.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {existing.map((image) => {
             const removed = removeIds.includes(image.id);
             return (
-              <li key={image.id} className="flex flex-col gap-1">
+              <li key={image.id} className="flex flex-col gap-2">
                 <div
-                  className={`aspect-video overflow-hidden rounded-md border border-zinc-300 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 ${removed ? "opacity-40" : ""}`}
+                  className={`aspect-square overflow-hidden border border-border-subtle bg-layer ${removed ? "opacity-40" : ""}`}
                 >
                   {broken.includes(image.id) ? (
-                    <div className="flex h-full items-center justify-center p-2 text-center text-xs text-zinc-500">
+                    <div className="flex size-full items-center justify-center p-2 text-center text-helper text-text-secondary">
                       Файлът липсва
                     </div>
                   ) : (
@@ -135,22 +139,22 @@ export default function ImagePicker({
                           ids.includes(image.id) ? ids : [...ids, image.id],
                         )
                       }
-                      className="h-full w-full object-cover"
+                      className="size-full object-cover"
                     />
                   )}
                 </div>
-                <p className="truncate text-xs text-zinc-500">
+                <p className="truncate text-helper text-text-secondary">
                   {image.original_name}
                   {removed && " (ще бъде премахната)"}
                 </p>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
                   onClick={() => toggleRemoved(image.id)}
                   disabled={disabled}
-                  className={SECONDARY_BUTTON_CLASS}
+                  aria-label={`${removed ? "Върни" : "Премахни"} ${image.original_name}`}
                 >
                   {removed ? "Върни" : "Премахни"}
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -158,40 +162,37 @@ export default function ImagePicker({
       )}
 
       {newFiles.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-3">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {newFiles.map(({ key, file }, index) => (
-            <li key={key} className="flex flex-col gap-1">
+            <li key={key} className="flex flex-col gap-2">
               <div
-                className={`aspect-video overflow-hidden rounded-md border bg-zinc-100 dark:bg-zinc-900 ${fileErrors?.[index] ? "border-red-500" : "border-zinc-300 dark:border-zinc-700"}`}
+                className={`aspect-square overflow-hidden border border-border-subtle bg-layer ${fileErrors?.[index] ? "outline-2 -outline-offset-2 outline-error" : ""}`}
               >
                 <FilePreview file={file} />
               </div>
-              <p className="truncate text-xs text-zinc-500">{file.name}</p>
+              <p className="truncate text-helper text-text-secondary">
+                {file.name}
+              </p>
               {fileErrors?.[index] && (
-                <p
-                  role="alert"
-                  className="text-xs text-red-700 dark:text-red-400"
-                >
-                  {fileErrors[index]}
-                </p>
+                <FieldError role="alert">{fileErrors[index]}</FieldError>
               )}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 onClick={() =>
                   onFilesChange(newFiles.filter((item) => item.key !== key))
                 }
                 disabled={disabled}
-                className={SECONDARY_BUTTON_CLASS}
+                aria-label={`Премахни ${file.name}`}
               >
                 Премахни
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="flex flex-col gap-1">
-        <label className="text-sm">
+      <div className="flex flex-col gap-2">
+        <label className="text-body-compact text-text-secondary">
           <span className="sr-only">Добави снимки</span>
           <input
             type="file"
@@ -199,29 +200,21 @@ export default function ImagePicker({
             accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             onChange={handlePick}
             disabled={disabled || total >= MAX_IMAGES}
-            className="text-sm"
+            className="focus-ring block w-full text-body-compact text-text-primary file:mr-4 file:h-10 file:cursor-pointer file:border-0 file:bg-layer file:px-4 file:text-body-compact file:text-text-primary hover:file:bg-layer-hover disabled:opacity-50"
           />
         </label>
-        <p className="text-xs text-zinc-500">
+        <p className="text-helper text-text-secondary">
           JPG, PNG или WebP, до 5 MB всяка, най-много {MAX_IMAGES} снимки общо
           (сега: {total}).
         </p>
       </div>
 
       {problems.map((problem) => (
-        <p
-          key={problem}
-          role="alert"
-          className="text-sm text-red-700 dark:text-red-400"
-        >
+        <FieldError key={problem} role="alert">
           {problem}
-        </p>
+        </FieldError>
       ))}
-      {error && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <FieldError role="alert">{error}</FieldError>}
     </div>
   );
 }

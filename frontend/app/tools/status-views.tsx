@@ -2,10 +2,7 @@ import { CircleAlertIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
-
-// Tool detail still uses this until Stage 4b.
-export const LINK_BUTTON_CLASS = buttonVariants({ variant: "secondary" });
+import { Button } from "@/components/ui/button";
 
 export function Loading() {
   return (

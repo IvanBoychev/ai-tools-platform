@@ -19,6 +19,9 @@ const buttonVariants = cva(
           "border-border-strong bg-transparent text-text-primary hover:bg-layer-hover",
         ghost: "bg-transparent text-link hover:bg-layer-hover",
         danger: "bg-danger text-text-on-color hover:brightness-90",
+        // Carbon "danger ghost": quiet until hovered (destructive trigger buttons).
+        dangerGhost:
+          "bg-transparent text-error hover:bg-danger hover:text-text-on-color",
       },
       size: {
         default: "h-10 px-4",

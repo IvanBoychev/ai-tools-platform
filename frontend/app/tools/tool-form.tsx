@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { useAuth } from "@/app/auth-provider";
+import { Button } from "@/components/ui/button";
+import { Field, FieldError, Input, Textarea } from "@/components/ui/field";
 import {
   api,
   ApiError,
@@ -13,12 +17,6 @@ import type { Category, RoleOption, RoleValue, Tool } from "@/lib/types";
 
 import CategoryPicker from "./form/category-picker";
 import ImagePicker, { type NewFile } from "./form/image-picker";
-import {
-  INPUT_CLASS,
-  INPUT_INVALID_CLASS,
-  PRIMARY_BUTTON_CLASS,
-  SECONDARY_BUTTON_CLASS,
-} from "./form/styles";
 import TagInput, { addTags } from "./form/tag-input";
 import {
   hasErrors,
@@ -29,11 +27,13 @@ import {
   type FieldName,
   type ToolValues,
 } from "./form/validation";
-import { Forbidden, NotFound } from "./status-views";
+import { Forbidden, InlineError, NotFound } from "./status-views";
 
 type Props = {
   /** Present when editing; the form then starts from this tool. */
   tool?: Tool;
+  /** Where „Отказ“ goes. */
+  cancelHref: string;
   onSaved: (tool: Tool) => void;
 };
 
@@ -109,34 +109,6 @@ function buildFormData(
   return data;
 }
 
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}
-      {children}
-      {hint && <span className="text-xs font-normal text-zinc-500">{hint}</span>}
-      {error && (
-        <span
-          role="alert"
-          className="text-sm font-normal text-red-700 dark:text-red-400"
-        >
-          {error}
-        </span>
-      )}
-    </label>
-  );
-}
-
 function Section({
   title,
   children,
@@ -146,13 +118,15 @@ function Section({
 }) {
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-1 text-sm font-medium">{title}</legend>
+      <legend className="mb-2 text-body-compact text-text-secondary">
+        {title}
+      </legend>
       {children}
     </fieldset>
   );
 }
 
-export default function ToolForm({ tool, onSaved }: Props) {
+export default function ToolForm({ tool, cancelHref, onSaved }: Props) {
   const { refresh } = useAuth();
   const editing = tool !== undefined;
 
@@ -278,6 +252,7 @@ export default function ToolForm({ tool, onSaved }: Props) {
           );
       // Stay "submitting" on success: the page navigates away, and a second
       // click in the meantime must not save again.
+      toast.success(editing ? "Промените са запазени." : "Инструментът е добавен.");
       onSaved(saved);
       return;
     } catch (caught) {
@@ -320,50 +295,49 @@ export default function ToolForm({ tool, onSaved }: Props) {
   const keptImages = tool?.images ?? [];
   const summaryVisible =
     formError !== null || (attempt > 0 && hasErrors(errors));
-  const invalid = (field: FieldName) =>
-    errors[field] ? INPUT_INVALID_CLASS : "";
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="flex max-w-160 flex-col gap-8"
+    >
+      <h1 className="text-heading-03 text-text-primary">
         {editing ? "Редакция на инструмент" : "Нов инструмент"}
       </h1>
 
       {summaryVisible && (
-        <div
-          ref={summaryRef}
-          tabIndex={-1}
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
-        >
-          {formError ?? "Провери маркираните полета."}
-          {errors.other?.map((message) => (
-            <p key={message}>{message}</p>
-          ))}
+        <div ref={summaryRef} tabIndex={-1} className="outline-none">
+          <InlineError>
+            {formError ?? "Провери маркираните полета."}
+            {errors.other?.map((message) => (
+              <span key={message} className="block">
+                {message}
+              </span>
+            ))}
+          </InlineError>
         </div>
       )}
 
-      <fieldset disabled={pending} className="flex flex-col gap-6">
+      <fieldset disabled={pending} className="flex flex-col gap-8">
         <Field label="Име" error={errors.name}>
-          <input
+          <Input
             type="text"
             value={values.name}
             onChange={(event) => change("name", event.target.value)}
             maxLength={LIMITS.name}
-            aria-invalid={errors.name ? true : undefined}
-            className={`${INPUT_CLASS} ${invalid("name")}`}
+            onBackground
           />
         </Field>
 
         <Field label="Линк" error={errors.url}>
-          <input
+          <Input
             type="url"
             value={values.url}
             onChange={(event) => change("url", event.target.value)}
             maxLength={LIMITS.url}
             placeholder="https://"
-            aria-invalid={errors.url ? true : undefined}
-            className={`${INPUT_CLASS} ${invalid("url")}`}
+            onBackground
           />
         </Field>
 
@@ -371,7 +345,7 @@ export default function ToolForm({ tool, onSaved }: Props) {
           label="Линк към документация (по избор)"
           error={errors.documentation_url}
         >
-          <input
+          <Input
             type="url"
             value={values.documentation_url}
             onChange={(event) =>
@@ -379,70 +353,68 @@ export default function ToolForm({ tool, onSaved }: Props) {
             }
             maxLength={LIMITS.documentation_url}
             placeholder="https://"
-            aria-invalid={errors.documentation_url ? true : undefined}
-            className={`${INPUT_CLASS} ${invalid("documentation_url")}`}
+            onBackground
           />
         </Field>
 
         <Field
           label="Описание"
-          hint="Кратък текст без форматиране, показва се в картата."
+          helper="Кратък текст без форматиране, показва се в картата."
           error={errors.description}
         >
-          <textarea
+          <Textarea
             value={values.description}
             onChange={(event) => change("description", event.target.value)}
             maxLength={LIMITS.description}
             rows={3}
-            aria-invalid={errors.description ? true : undefined}
-            className={`${INPUT_CLASS} ${invalid("description")}`}
+            onBackground
           />
         </Field>
 
         <Field
           label="Как се използва"
-          hint="Поддържа Markdown."
+          helper="Поддържа Markdown."
           error={errors.usage}
         >
-          <textarea
+          <Textarea
             value={values.usage}
             onChange={(event) => change("usage", event.target.value)}
             maxLength={LIMITS.usage}
             rows={8}
-            aria-invalid={errors.usage ? true : undefined}
-            className={`${INPUT_CLASS} font-mono ${invalid("usage")}`}
+            className="font-mono"
+            onBackground
           />
         </Field>
 
         <Field
           label="Реални примери (по избор)"
-          hint="Поддържа Markdown."
+          helper="Поддържа Markdown."
           error={errors.examples}
         >
-          <textarea
+          <Textarea
             value={values.examples}
             onChange={(event) => change("examples", event.target.value)}
             maxLength={LIMITS.examples}
             rows={6}
-            aria-invalid={errors.examples ? true : undefined}
-            className={`${INPUT_CLASS} font-mono ${invalid("examples")}`}
+            className="font-mono"
+            onBackground
           />
         </Field>
 
         <Section title="Категории">
           {optionsFailed ? (
-            <div className="flex flex-col items-start gap-2 text-sm">
-              <p className="text-red-700 dark:text-red-400">
-                Категориите и ролите не можаха да се заредят.
-              </p>
-              <button
-                type="button"
-                onClick={() => setOptionsReload((count) => count + 1)}
-                className={SECONDARY_BUTTON_CLASS}
-              >
-                Опитай отново
-              </button>
-            </div>
+            <InlineError
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => setOptionsReload((count) => count + 1)}
+                >
+                  Опитай отново
+                </Button>
+              }
+            >
+              Категориите и ролите не можаха да се заредят.
+            </InlineError>
           ) : (
             <CategoryPicker
               categories={categories}
@@ -461,21 +433,21 @@ export default function ToolForm({ tool, onSaved }: Props) {
         <Section title="Препоръчани роли">
           <div className="grid gap-2 sm:grid-cols-3">
             {roles.map((role) => (
-              <label key={role.value} className="flex items-center gap-2 text-sm">
+              <label
+                key={role.value}
+                className="flex items-center gap-2 text-body-compact text-text-primary"
+              >
                 <input
                   type="checkbox"
                   checked={values.roles.includes(role.value)}
                   onChange={() => toggleRole(role.value)}
+                  className="focus-ring size-4 accent-interactive"
                 />
                 {role.label}
               </label>
             ))}
           </div>
-          {errors.roles && (
-            <p role="alert" className="text-sm text-red-700 dark:text-red-400">
-              {errors.roles}
-            </p>
-          )}
+          {errors.roles && <FieldError role="alert">{errors.roles}</FieldError>}
         </Section>
 
         <Section title="Тагове (по избор)">
@@ -508,18 +480,21 @@ export default function ToolForm({ tool, onSaved }: Props) {
         </Section>
       </fieldset>
 
-      <div className="flex gap-2">
-        <button
+      <div className="flex flex-wrap gap-2">
+        <Button
           type="submit"
+          size="lg"
           disabled={pending || (roles.length === 0 && !optionsFailed)}
-          className={PRIMARY_BUTTON_CLASS}
         >
           {pending
             ? "Запазване…"
             : editing
               ? "Запази промените"
-              : "Добави инструмента"}
-        </button>
+              : "Добави инструмент"}
+        </Button>
+        <Button variant="secondary" size="lg" asChild>
+          <Link href={cancelHref}>Отказ</Link>
+        </Button>
       </div>
     </form>
   );

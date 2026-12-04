@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -22,11 +23,16 @@ export default function NewTool() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/tools" className="text-sm hover:underline">
-        ← Всички инструменти
+      <Link
+        href="/tools"
+        className="focus-ring inline-flex items-center gap-2 self-start text-body-compact text-link hover:underline"
+      >
+        <ArrowLeftIcon aria-hidden className="size-4" />
+        Всички инструменти
       </Link>
       <ToolForm
         key={formKey}
+        cancelHref="/tools"
         onSaved={(tool) => {
           router.replace(`/tools/${tool.id}`);
           setFormKey((count) => count + 1);
