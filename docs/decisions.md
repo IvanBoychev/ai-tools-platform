@@ -17,3 +17,6 @@ Full reasoning behind project decisions. `CLAUDE.md` keeps a one-line summary of
 - The UI is in Bulgarian; code, comments and identifiers stay in English.
 - The dashboard greeting is „Здравей, {name}!“ because it is gender-neutral; „Добре дошъл/дошла“ would need the user's gender.
 - CORS `max_age` is 0, so the browser sends a preflight `OPTIONS` before every credentialed POST. Raising it (e.g. 600) is a possible later optimization, not a security issue.
+
+## Day 3
+- Playwright runs on the Windows host in `e2e/` (own `package.json`), a documented exception to "never run npm on the host". The browser calls the API at `localhost:8201` while CORS and the session cookie are bound to `localhost:8200`; inside a container `localhost` is the container itself, and `host.docker.internal` is a different origin, which breaks CORS and cookies. The stack must already be running (no `webServer` in the config). Logins are done once per role in a `setup` project and stored as `storageState` files (gitignored), because login is rate limited to 5 per minute per email. Tests create their own data (`E2E smoke …` prefix) and delete it.

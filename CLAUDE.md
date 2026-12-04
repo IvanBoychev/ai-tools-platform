@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`); Playwright smoke tests (stage 6) moved to Day 3.
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) implemented, other stages *(planned)*.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
@@ -17,6 +17,7 @@ frontend/lib/types.ts    shapes of the API JSON
 frontend/app/            auth-provider.tsx (useAuth), ui/ (header, clock), login/, dashboard/
 docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
 docs/                    setup/, specs/, architecture/, decisions.md
+e2e/                     Playwright smoke tests, run on the Windows host (see README.md there)
 .mcp.json                MCP servers (Laravel Boost via the backend container)
 .env.example             Compose variables (copy to .env)
 ```
@@ -43,9 +44,14 @@ docker compose exec backend composer require <package>
 docker compose exec frontend npm install <package>
 docker compose exec frontend npm run lint
 ```
+E2E (the only commands run on the **host**, PowerShell; the stack must be up and seeded):
+```powershell
+cd "D:\Web Dev\ai-tools-platform\e2e"; npm ci; npx playwright install chromium   # first time
+npx playwright test                                                              # run
+```
 
 ## Working rules
-- **Never run `php`, `composer`, `npm`, `node` or `mysql` on the host**; always `docker compose exec`.
+- **Never run `php`, `composer`, `npm`, `node` or `mysql` on the host**; always `docker compose exec`. **One exception: `e2e/` (Playwright) runs `npm`/`npx` on the host** (browser origin must be `localhost:8200`); the stack must be up.
 - API JSON is **flat, not wrapped in `data`** (global `JsonResource::withoutWrapping()` in `AppServiceProvider`; `GET /api/user` → `{ id, name, email, role: { value, label } }`). Follow this for new resources. Paginated lists keep Laravel's `{ data, links, meta }`.
 - Never commit `.env` files; keep `.env.example` current. Never hardcode passwords, keys or tokens.
 - Before changing `docker-compose.yml` or a Dockerfile, briefly explain why.
@@ -99,4 +105,5 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Multipart writes: create is `POST /api/tools`, update is `POST /api/tools/{tool}` with `_method=PUT` (PHP does not parse multipart on real PUT).
 - Markdown (`usage`, `examples`) rendered by `react-markdown` without `rehype-raw`, images disabled (third-party tracking); screenshots only via upload (jpg/png/webp, no SVG, max 5 × 5 MB).
 - UI in Bulgarian, code in English; greeting „Здравей, {name}!“ (gender-neutral).
+- E2E (Day 3, `docs/decisions.md`): Playwright on the Windows host in `e2e/` (CORS/cookies need the `localhost:8200` origin); logs in once per role (`storageState`), tests create and delete their own `E2E smoke …` data.
 - No subagents yet; consider read-only review agents (e.g. security-reviewer) from Day 3.
