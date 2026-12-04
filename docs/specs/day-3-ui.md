@@ -33,7 +33,7 @@ Day 3 acceptance (from the assignment):
 - **Layers, not shadows.** Page = `background`; cards/panels = `layer`; nested = `layer-2`. Shadow (`--shadow-floating`) only on floating elements: dropdown menus, dialogs, sheets, toasts.
 - **Square corners** on buttons, fields, tiles, dialogs. Exception: tags (role tags, tag chips) are pill-shaped.
 - **Fields:** `field` background, 1px bottom border `border-strong`, no other borders; label above (14 px), helper/error text below (12 px). Error state: 2px `error` outline + error text with an icon (not colour alone).
-- **Buttons:** variants `primary`, `secondary`, `ghost`, `danger`. **At most one primary per view.** Heights: 40 px (default), 48 px (large, for main CTAs). Text left-aligned; an icon, if any, on the right. No "→" in labels.
+- **Buttons:** variants `primary`, `secondary` (transparent bg, 1px `border-strong` border, `text-primary`, hover `layer-hover`), `ghost`, `danger` (bg `danger`, white text). **At most one primary per view.** Heights: 40 px (default), 48 px (large, for main CTAs). Text left-aligned; an icon, if any, on the right. No "→" in labels.
 - **Spacing:** 8 px grid. Allowed steps (Tailwind units): `0.5` (2px), `1` (4), `2` (8), `3` (12), `4` (16), `6` (24), `8` (32), `10` (40), `12` (48), `16` (64).
 - **Focus:** `outline: 2px solid var(--focus); outline-offset: -2px` on buttons, fields, tiles, links in nav. Always visible on keyboard focus (`:focus-visible`).
 - **Motion:** only in response to the user (dialog/sheet open, toast, menu). 110 ms for small elements, 240 ms for dialog/sheet, `cubic-bezier(0.2, 0, 0.38, 0.9)`. Under `prefers-reduced-motion: reduce` → no transitions.
@@ -52,7 +52,7 @@ Define semantic CSS variables in `:root` / `[data-theme="light"]` and `[data-the
 | `layer-2` | `#F4F4F4` | `#393939` | |
 | `field` | `#F4F4F4` (on layer) / `#FFFFFF` (on background) | `#262626` / `#393939` | |
 | `border-subtle` | `#E0E0E0` | `#393939` | dividers only, decorative |
-| `border-strong` | `#8D8D8D` | `#6F6F6F` | 3.3:1 / 3.0:1 (non-text min 3:1) |
+| `border-strong` | `#8D8D8D` | `#8D8D8D` | light 3.3:1; dark 3.5 / 4.6 / 5.5 on field / field-on-background / page (non-text min 3:1) |
 | `text-primary` | `#161616` | `#F4F4F4` | 18.1 / 13.8 on layer |
 | `text-secondary` | `#525252` | `#C6C6C6` | 7.8 / 8.9 on layer |
 | `text-on-color` | `#FFFFFF` | `#FFFFFF` | |
@@ -63,7 +63,8 @@ Define semantic CSS variables in `:root` / `[data-theme="light"]` and `[data-the
 | `shell` (top bar) | `#113B60` | `#113B60` | white text 11.6 |
 | `shell-text-muted` | `#C2D3E3` | `#C2D3E3` | 7.6 on shell |
 | `shell-active` (active nav underline) | `#1494D2` | `#1494D2` | 3.4 on shell |
-| `error` | `#DA1E28` | `#FF8389` | 5.0 / 6.4 |
+| `error` (error **text** and outlines only) | `#DA1E28` | `#FF8389` | 5.0 / 6.4 |
+| `danger` (danger button bg, white text) | `#DA1E28` | `#DA1E28` | white text 4.9; `error` in dark would give only 2.4 |
 | `success` | `#198038` | `#42BE65` | verify ≥ 4.5 for text use in Stage 5 |
 
 SoftArt brand: accent `#1494D2`, alternative `#113B60`. White text on `#1494D2` is only 3.4:1, so `#1494D2` is **never** a background for normal-size text. Buttons and links use the darker `#0E6FA3`.

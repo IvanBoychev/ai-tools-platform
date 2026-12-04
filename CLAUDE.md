@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) implemented, other stages *(planned)*.
+**Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) implemented, other stages *(planned)*; existing screens are still old-style until Stage 4.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
 ## Stack
@@ -14,7 +14,8 @@ Laravel 13 / PHP 8.4 (FPM) + Nginx → `backend/` · Next.js 16 + React + TS (Ap
 backend/                 Laravel (.claude/skills/ + boost.json = Laravel Boost)
 frontend/lib/api.ts      fetch wrapper: credentials, CSRF, typed 401/422/429 errors
 frontend/lib/types.ts    shapes of the API JSON
-frontend/app/            auth-provider.tsx (useAuth), ui/ (header, clock), login/, dashboard/
+frontend/app/            auth-provider.tsx (useAuth), ui/ (header, clock), login/, dashboard/, globals.css (ALL design tokens)
+frontend/components/     theme-provider.tsx (next-themes), ui/ (Button, field, Tag/RoleTag, Tile, Dialog, Sheet, DropdownMenu, Sonner)
 docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
 docs/                    setup/, specs/, architecture/, decisions.md
 e2e/                     Playwright smoke tests, run on the Windows host (see README.md there)
@@ -106,4 +107,5 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Markdown (`usage`, `examples`) rendered by `react-markdown` without `rehype-raw`, images disabled (third-party tracking); screenshots only via upload (jpg/png/webp, no SVG, max 5 × 5 MB).
 - UI in Bulgarian, code in English; greeting „Здравей, {name}!“ (gender-neutral).
 - E2E (Day 3, `docs/decisions.md`): Playwright on the Windows host in `e2e/` (CORS/cookies need the `localhost:8200` origin); logs in once per role (`storageState`), tests create and delete their own `E2E smoke …` data.
+- UI rules (Day 3): Carbon-style design system in `docs/specs/day-3-ui.md` ("Design system"). Components use **semantic tokens only** (`bg-layer`, `text-text-primary`, ...), no hex and no Tailwind palette colours outside `globals.css`; **at most one primary button per view**; square corners (tags are pills); theme System/Light/Dark via `next-themes` (`data-theme`). New shadcn components: after `shadcn add`, restyle to these rules and make sure `lib/utils.ts` still uses `clsx` + `tailwind-merge` (not the `cn` npm package).
 - No subagents yet; consider read-only review agents (e.g. security-reviewer) from Day 3.
