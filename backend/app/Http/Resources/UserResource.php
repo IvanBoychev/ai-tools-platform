@@ -7,7 +7,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Public representation of the logged-in user. Explicit whitelist on purpose:
+ * Public representation of a user (`GET /api/user` and the owner's `GET /api/users`).
+ * Explicit whitelist on purpose:
  * never return the whole model (two-factor secrets, tokens and hashes live on it).
  *
  * @mixin User

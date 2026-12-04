@@ -219,6 +219,80 @@ class ToolControllerIndexTest extends TestCase
         $this->assertStringContainsString('search=Bulk', $response->json('links.next'));
     }
 
+    public function test_mine_lists_only_the_tools_the_current_user_created(): void
+    {
+        $other = User::factory()->create();
+        $own = Tool::factory()->for($this->user, 'creator')->create(['name' => 'Own tool']);
+        Tool::factory()->for($other, 'creator')->create(['name' => 'Someone else']);
+        Tool::factory()->withoutCreator()->create(['name' => 'Orphan']);
+
+        $this->assertSame(['Own tool'], $this->listedNames(['mine' => 1]));
+
+        $response = $this->actingAs($this->user)->getJson('/api/tools?mine=1');
+        $this->assertSame([$own->id], $response->json('data.*.id'));
+        $response->assertJsonPath('meta.total', 1);
+    }
+
+    public function test_mine_zero_or_absent_has_no_effect(): void
+    {
+        Tool::factory()->for($this->user, 'creator')->create(['name' => 'Own tool']);
+        Tool::factory()->create(['name' => 'Someone else']);
+
+        $all = ['Own tool', 'Someone else'];
+
+        $this->assertEqualsCanonicalizing($all, $this->listedNames());
+        $this->assertEqualsCanonicalizing($all, $this->listedNames(['mine' => 0]));
+    }
+
+    public function test_mine_combines_with_the_other_filters_using_and(): void
+    {
+        $code = Category::factory()->create(['name' => 'Code', 'slug' => 'code']);
+        $design = Category::factory()->create(['name' => 'Design', 'slug' => 'design']);
+        $other = User::factory()->create();
+
+        $this->makeTool(['name' => 'Alpha mine code', 'user_id' => $this->user->id], [$code]);
+        $this->makeTool(['name' => 'Alpha mine design', 'user_id' => $this->user->id], [$design]);
+        $this->makeTool(['name' => 'Beta mine code', 'user_id' => $this->user->id], [$code]);
+        $this->makeTool(['name' => 'Alpha theirs code', 'user_id' => $other->id], [$code]);
+
+        $this->assertEqualsCanonicalizing(
+            ['Alpha mine code', 'Alpha mine design'],
+            $this->listedNames(['mine' => 1, 'search' => 'alpha']),
+        );
+        $this->assertEqualsCanonicalizing(
+            ['Alpha mine code', 'Beta mine code'],
+            $this->listedNames(['mine' => 1, 'category' => 'code']),
+        );
+        $this->assertSame(
+            ['Alpha mine code'],
+            $this->listedNames(['mine' => 1, 'search' => 'alpha', 'category' => 'code']),
+        );
+    }
+
+    public function test_pagination_links_keep_mine(): void
+    {
+        Tool::factory()->count(13)->for($this->user, 'creator')->create();
+        Tool::factory()->create();
+
+        $response = $this->actingAs($this->user)->getJson('/api/tools?mine=1');
+
+        $response->assertJsonPath('meta.total', 13);
+        $this->assertStringContainsString('mine=1', $response->json('links.next'));
+    }
+
+    public function test_an_invalid_mine_returns_422_with_a_bulgarian_message(): void
+    {
+        // Only 1 and 0 are accepted in a query string ("true"/"false" are plain text there).
+        foreach (['mine=yes', 'mine=2', 'mine=true', 'mine[]=1'] as $query) {
+            $this->actingAs($this->user)->getJson("/api/tools?{$query}")
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('mine');
+        }
+
+        $this->actingAs($this->user)->getJson('/api/tools?mine=yes')
+            ->assertJsonPath('errors.mine.0', 'Полето „Само моите“ трябва да е 1 или 0.');
+    }
+
     public function test_invalid_filters_return_422(): void
     {
         $this->actingAs($this->user)->getJson('/api/tools?role=hacker')->assertUnprocessable()->assertJsonValidationErrors('role');

@@ -14,7 +14,7 @@ export type RoleOption = {
   label: string;
 };
 
-/** GET /api/user (Laravel UserResource). */
+/** GET /api/user and each item of GET /api/users (Laravel UserResource). */
 export type User = {
   id: number;
   name: string;

@@ -38,6 +38,7 @@ class ToolController extends Controller
         $role = $request->validated('role');
         $category = $request->validated('category');
         $tag = $request->validated('tag');
+        $mine = $request->boolean('mine'); // absent or 0 = no effect
 
         $tools = Tool::query()
             ->with(['categories', 'roles', 'images'])
@@ -45,6 +46,7 @@ class ToolController extends Controller
             ->when($role !== null, fn ($query) => $query->recommendedFor(Role::from($role)))
             ->when($category !== null, fn ($query) => $query->inCategory($category))
             ->when($tag !== null, fn ($query) => $query->taggedWith($tag))
+            ->when($mine, fn ($query) => $query->createdBy($request->user()))
             ->latest()
             ->orderByDesc('id') // stable order when timestamps are equal
             ->paginate(self::PER_PAGE)

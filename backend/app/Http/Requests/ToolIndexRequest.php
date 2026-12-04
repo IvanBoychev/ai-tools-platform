@@ -27,6 +27,7 @@ class ToolIndexRequest extends FormRequest
             'role' => ['nullable', 'string', Rule::enum(Role::class)],
             'category' => ['nullable', 'string', 'max:80'],
             'tag' => ['nullable', 'string', 'max:60'],
+            'mine' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

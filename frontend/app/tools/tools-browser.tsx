@@ -21,7 +21,8 @@ import {
   readFilters,
   type Filters,
 } from "./query";
-import ToolCard from "./tool-card";
+import Pagination from "./pagination";
+import ToolGrid from "./tool-grid";
 
 type LoadError = "invalid" | "network" | "other";
 
@@ -235,45 +236,11 @@ export default function ToolsBrowser() {
         </div>
       ) : (
         <>
-          <div
-            aria-busy={loading}
-            className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${loading ? "opacity-60" : ""}`}
-          >
-            {shown.data.map((tool) => (
-              <ToolCard key={tool.id} tool={tool} />
-            ))}
-          </div>
-
-          {shown.meta.last_page > 1 && (
-            <nav
-              aria-label="Страници"
-              className="flex items-center justify-between gap-3"
-            >
-              {shown.meta.current_page > 1 ? (
-                <Link
-                  href={hrefFor({ ...filters, page: shown.meta.current_page - 1 })}
-                  className={BUTTON_CLASS}
-                >
-                  ← Предишна
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">
-                Страница {shown.meta.current_page} от {shown.meta.last_page}
-              </span>
-              {shown.meta.current_page < shown.meta.last_page ? (
-                <Link
-                  href={hrefFor({ ...filters, page: shown.meta.current_page + 1 })}
-                  className={BUTTON_CLASS}
-                >
-                  Следваща →
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          )}
+          <ToolGrid tools={shown.data} busy={loading} />
+          <Pagination
+            meta={shown.meta}
+            hrefForPage={(page) => hrefFor({ ...filters, page })}
+          />
         </>
       )}
     </div>

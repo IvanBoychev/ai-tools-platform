@@ -72,6 +72,17 @@ class Tool extends Model
     }
 
     /**
+     * Tools added by the given user.
+     *
+     * @param  Builder<Tool>  $query
+     */
+    #[Scope]
+    protected function createdBy(Builder $query, User $user): void
+    {
+        $query->whereBelongsTo($user, 'creator');
+    }
+
+    /**
      * The user who added the tool (null once that user is removed).
      *
      * @return BelongsTo<User, $this>

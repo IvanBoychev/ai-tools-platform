@@ -20,18 +20,27 @@ export function NotFound() {
   );
 }
 
-/** Shown when the backend (or `can.update`) says this user may not edit the tool. */
-export function Forbidden() {
+/**
+ * Shown when the backend says "no" (403, or `can.update` for the edit page).
+ * The defaults are the edit-tool texts; other pages pass their own.
+ */
+export function Forbidden({
+  title = "Нямаш права да редактираш този инструмент.",
+  description = "Само създателят му и собственикът могат да го променят.",
+  backHref = "/tools",
+  backLabel = "← Всички инструменти",
+}: {
+  title?: string;
+  description?: string;
+  backHref?: string;
+  backLabel?: string;
+}) {
   return (
     <div className="flex flex-col items-start gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Нямаш права да редактираш този инструмент.
-      </h1>
-      <p className="text-zinc-600 dark:text-zinc-400">
-        Само създателят му и собственикът могат да го променят.
-      </p>
-      <Link href="/tools" className={LINK_BUTTON_CLASS}>
-        ← Всички инструменти
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <p className="text-zinc-600 dark:text-zinc-400">{description}</p>
+      <Link href={backHref} className={LINK_BUTTON_CLASS}>
+        {backLabel}
       </Link>
     </div>
   );

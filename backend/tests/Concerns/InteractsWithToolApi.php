@@ -14,6 +14,8 @@ use Illuminate\Testing\TestResponse;
  */
 trait InteractsWithToolApi
 {
+    use ProvidesRoles;
+
     /**
      * A payload the API accepts, with the given fields replaced. A `null` value means "missing"
      * (the API treats empty and absent input the same way).
@@ -77,30 +79,5 @@ trait InteractsWithToolApi
         $tool->roles()->createMany(array_map(fn (Role $role) => ['role' => $role], $roles));
 
         return $tool;
-    }
-
-    /**
-     * @return array<string, array{Role}>
-     */
-    public static function allRoles(): array
-    {
-        return [
-            'owner' => [Role::Owner],
-            'backend' => [Role::Backend],
-            'frontend' => [Role::Frontend],
-            'pm' => [Role::Pm],
-            'qa' => [Role::Qa],
-            'designer' => [Role::Designer],
-        ];
-    }
-
-    /**
-     * Every role except the owner, who may change any tool.
-     *
-     * @return array<string, array{Role}>
-     */
-    public static function nonOwnerRoles(): array
-    {
-        return array_diff_key(self::allRoles(), ['owner' => true]);
     }
 }
