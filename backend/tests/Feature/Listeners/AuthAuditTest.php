@@ -67,6 +67,23 @@ class AuthAuditTest extends TestCase
         $this->assertSame(['email' => 'nobody@example.test'], $log->metadata);
     }
 
+    /**
+     * Security review of the whole PR, L2: a password typed into the email field was stored as `email`.
+     */
+    public function test_a_value_that_is_not_an_email_address_is_never_stored_in_the_failed_login_row(): void
+    {
+        $typedPassword = 'Hunter2-secret-passphrase';
+
+        $this->postJson('/login', ['email' => $typedPassword, 'password' => 'wrong-password-xyz'])->assertUnprocessable();
+
+        $log = $this->logFor('auth.login_failed');
+        // assertEquals: MySQL's JSON column reorders object keys.
+        $this->assertEquals(['email' => null, 'email_invalid' => true], $log->metadata);
+        $this->assertStringNotContainsString($typedPassword, json_encode($log->toArray()));
+        $this->assertStringNotContainsStringIgnoringCase($typedPassword, (string) $this->actingAs(User::factory()->withRole(Role::Owner)->create())
+            ->getJson('/api/admin/audit-logs')->getContent());
+    }
+
     public function test_a_wrong_password_writes_auth_login_failed(): void
     {
         $qa = User::factory()->withRole(Role::Qa)->create();

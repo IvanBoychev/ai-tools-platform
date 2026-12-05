@@ -61,16 +61,20 @@ class AuditAuthEvents
 
     /**
      * A wrong password or an unknown email (Fortify fires this from its 2FA-aware login step too,
-     * so it also covers users who have 2FA). No user: the account is not proven. Only the lowercased
-     * email the person typed is kept, and cut to 255 characters.
+     * so it also covers users who have 2FA). No user: the account is not proven. The typed value is
+     * kept only when it is a valid email address (lowercased, at most 255 characters): people do
+     * paste a password into the email field, and a non-email value must never reach the log.
      */
     public function onLoginFailed(Failed $event): void
     {
-        $email = $event->credentials['email'] ?? null;
+        $typed = $event->credentials['email'] ?? null;
+        $email = is_string($typed) && mb_strlen($typed) <= 255 && filter_var($typed, FILTER_VALIDATE_EMAIL) !== false
+            ? Str::lower($typed)
+            : null;
 
-        $this->audit->log(AuditAction::AuthLoginFailed, null, [
-            'email' => is_string($email) ? Str::limit(Str::lower($email), 255, '') : null,
-        ], actor: null);
+        $this->audit->log(AuditAction::AuthLoginFailed, null, $email === null
+            ? ['email' => null, 'email_invalid' => true]
+            : ['email' => $email], actor: null);
     }
 
     public function onLogout(Logout $event): void
