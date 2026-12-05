@@ -39,6 +39,15 @@ class ToolPolicy
         return $user->isOwner() || $tool->isCreatedBy($user);
     }
 
+    /**
+     * Approve or reject (the admin API). The route group also requires the `owner` role; this is
+     * the per-object rule.
+     */
+    public function review(User $user, Tool $tool): bool
+    {
+        return $user->isOwner();
+    }
+
     public function update(User $user, Tool $tool): bool
     {
         return $user->isOwner() || $tool->isCreatedBy($user);

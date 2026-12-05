@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Category;
+use App\Services\CacheInvalidator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -34,6 +35,9 @@ class CategorySeeder extends Seeder
             // Matched by slug, so a renamed category is updated instead of duplicated.
             Category::updateOrCreate(['slug' => Str::slug($name)], ['name' => $name]);
         }
+
+        // Seeding writes straight to the database: drop the cached category list.
+        app(CacheInvalidator::class)->forgetCategoryCaches();
     }
 
     /**

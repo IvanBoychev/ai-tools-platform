@@ -11,4 +11,6 @@ enum AuditAction: string
     case ToolCreated = 'tool.created';
     case ToolUpdated = 'tool.updated';
     case ToolDeleted = 'tool.deleted';
+    case ToolApproved = 'tool.approved';
+    case ToolRejected = 'tool.rejected';
 }

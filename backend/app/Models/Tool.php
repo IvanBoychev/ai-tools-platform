@@ -90,10 +90,7 @@ class Tool extends Model
     public function assignInitialStatus(User $creator): void
     {
         if ($creator->isOwner()) {
-            $this->status = ToolStatus::Approved;
-            $this->reviewed_by = $creator->getKey();
-            $this->reviewed_at = now();
-            $this->rejection_reason = null;
+            $this->approveBy($creator);
 
             return;
         }
@@ -102,6 +99,28 @@ class Tool extends Model
         $this->reviewed_by = null;
         $this->reviewed_at = null;
         $this->rejection_reason = null;
+    }
+
+    /**
+     * The owner approves the tool (clears an earlier rejection reason). Does not save.
+     */
+    public function approveBy(User $owner): void
+    {
+        $this->status = ToolStatus::Approved;
+        $this->reviewed_by = $owner->getKey();
+        $this->reviewed_at = now();
+        $this->rejection_reason = null;
+    }
+
+    /**
+     * The owner rejects the tool and says why. Does not save.
+     */
+    public function rejectBy(User $owner, string $reason): void
+    {
+        $this->status = ToolStatus::Rejected;
+        $this->reviewed_by = $owner->getKey();
+        $this->reviewed_at = now();
+        $this->rejection_reason = $reason;
     }
 
     /**
@@ -167,6 +186,17 @@ class Tool extends Model
     protected function taggedWith(Builder $query, string $slug): void
     {
         $query->whereHas('tags', fn (Builder $tags) => $tags->where('tags.slug', $slug));
+    }
+
+    /**
+     * Tools whose author has the given role (the admin list filter).
+     *
+     * @param  Builder<Tool>  $query
+     */
+    #[Scope]
+    protected function authoredByRole(Builder $query, Role $role): void
+    {
+        $query->whereHas('creator', fn (Builder $creators) => $creators->where('role', $role->value));
     }
 
     /**

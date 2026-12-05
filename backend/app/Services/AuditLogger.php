@@ -16,7 +16,9 @@ use Illuminate\Support\Str;
  * change leaves no log row.
  *
  * Never put passwords, TOTP or recovery codes, secrets, session ids or tokens in `$metadata`.
- * Pass field names and statuses, not field values.
+ * Pass field names and statuses, not field values. The one free-text exception is the owner's
+ * rejection reason (D7 asks for it): it is written by the owner for the author to read, and the
+ * owner should not paste secrets into it (accepted risk, `docs/decisions.md`, Stage 2).
  */
 class AuditLogger
 {

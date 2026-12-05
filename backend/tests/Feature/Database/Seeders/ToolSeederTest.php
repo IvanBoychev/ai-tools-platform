@@ -121,6 +121,40 @@ class ToolSeederTest extends TestCase
         $this->assertSame(ToolStatus::Pending, $pending->fresh()->status);
     }
 
+    public function test_rerunning_restores_all_five_non_approved_tools_after_the_owner_reviewed_them(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $owner = User::where('email', 'ivan@admin.local')->firstOrFail();
+        $originalReasons = Tool::where('status', ToolStatus::Rejected)->pluck('rejection_reason', 'name')->all();
+
+        // What a manual check of the admin API does: approve the pending tools, change the rejected ones.
+        foreach (Tool::where('status', ToolStatus::Pending)->get() as $tool) {
+            $tool->approveBy($owner);
+            $tool->save();
+        }
+        $rejected = Tool::where('status', ToolStatus::Rejected)->orderBy('name')->get();
+        $rejected[0]->approveBy($owner);
+        $rejected[0]->save();
+        $rejected[1]->rejectBy($owner, 'Друга причина.');
+        $rejected[1]->save();
+        $this->assertSame(13, Tool::where('status', ToolStatus::Approved)->count() + 1);
+
+        $this->seed(ToolSeeder::class);
+
+        $this->assertSame(
+            ['approved' => 8, 'pending' => 3, 'rejected' => 2],
+            Tool::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total)->all(),
+        );
+        foreach (Tool::where('status', ToolStatus::Pending)->get() as $tool) {
+            $this->assertNull($tool->reviewed_by);
+            $this->assertNull($tool->reviewed_at);
+            $this->assertNull($tool->rejection_reason);
+        }
+        $this->assertSame($originalReasons, Tool::where('status', ToolStatus::Rejected)->pluck('rejection_reason', 'name')->all());
+        $this->assertSame(['Perplexity', 'Postbot', 'v0'], Tool::where('status', ToolStatus::Pending)->orderBy('name')->pluck('name')->all());
+        $this->assertSame(['Tabnine', 'Uizard'], Tool::where('status', ToolStatus::Rejected)->orderBy('name')->pluck('name')->all());
+    }
+
     public function test_rerunning_restores_an_edited_tool_with_its_relations(): void
     {
         $this->seed(DatabaseSeeder::class);

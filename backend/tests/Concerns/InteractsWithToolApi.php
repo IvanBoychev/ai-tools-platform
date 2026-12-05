@@ -65,6 +65,34 @@ trait InteractsWithToolApi
     }
 
     /**
+     * Approve a tool the way the admin UI does: with the `updated_at` the owner saw, which is
+     * the tool's current one unless `$body` says otherwise.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    protected function approveTool(User $owner, Tool $tool, array $body = []): TestResponse
+    {
+        return $this->actingAs($owner)->postJson("/api/admin/tools/{$tool->id}/approve", [
+            'updated_at' => $tool->fresh()?->updated_at->toJSON(),
+            ...$body,
+        ]);
+    }
+
+    /**
+     * Reject a tool the way the admin UI does (see `approveTool()`), with a reason unless `$body` replaces it.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    protected function rejectTool(User $owner, Tool $tool, array $body = []): TestResponse
+    {
+        return $this->actingAs($owner)->postJson("/api/admin/tools/{$tool->id}/reject", [
+            'reason' => 'Причина за отказ.',
+            'updated_at' => $tool->fresh()?->updated_at->toJSON(),
+            ...$body,
+        ]);
+    }
+
+    /**
      * A tool in the given review state, written by `$author` (a new user when omitted).
      * Reviewed states carry a reviewer, like a real review would.
      *

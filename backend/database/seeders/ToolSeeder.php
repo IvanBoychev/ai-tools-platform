@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Tool;
 use App\Models\User;
+use App\Services\CacheInvalidator;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -68,6 +69,9 @@ class ToolSeeder extends Seeder
                     $data['roles'],
                 ));
             }
+
+            // Seeding writes straight to the database: drop the cached counts after the commit.
+            app(CacheInvalidator::class)->forgetToolCaches();
         });
     }
 

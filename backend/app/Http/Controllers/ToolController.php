@@ -12,6 +12,7 @@ use App\Http\Resources\ToolResource;
 use App\Models\Tag;
 use App\Models\Tool;
 use App\Services\AuditLogger;
+use App\Services\CacheInvalidator;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -65,13 +66,13 @@ class ToolController extends Controller
      * A new tool is `pending` until the owner approves it; the owner's own tools are approved
      * straight away. The status never comes from the request.
      */
-    public function store(StoreToolRequest $request, AuditLogger $audit): JsonResponse
+    public function store(StoreToolRequest $request, AuditLogger $audit, CacheInvalidator $cache): JsonResponse
     {
         $validated = $request->validated();
 
         // Files are written inside the transaction, so a failure must remove them again.
-        $tool = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $validated, $audit): Tool {
-            return DB::transaction(function () use ($request, $validated, $audit, &$storedPaths): Tool {
+        $tool = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $validated, $audit, $cache): Tool {
+            return DB::transaction(function () use ($request, $validated, $audit, $cache, &$storedPaths): Tool {
                 $tool = new Tool($this->toolAttributes($validated));
                 $tool->creator()->associate($request->user());
                 $tool->assignInitialStatus($request->user());
@@ -81,6 +82,7 @@ class ToolController extends Controller
                 $this->storeImages($tool, $request->file('images') ?? [], $storedPaths);
 
                 $audit->log(AuditAction::ToolCreated, $tool, ['status' => $tool->status->value]);
+                $cache->forgetToolCaches();
 
                 return $tool;
             });
@@ -103,12 +105,20 @@ class ToolController extends Controller
      * change by a non-owner sends the tool back to `pending`; saving the form untouched changes
      * nothing and writes no audit row. The owner's edits keep the status.
      */
-    public function update(UpdateToolRequest $request, Tool $tool, AuditLogger $audit): ToolResource
+    public function update(UpdateToolRequest $request, Tool $tool, AuditLogger $audit, CacheInvalidator $cache): ToolResource
     {
         $validated = $request->validated();
 
-        $removedPaths = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $tool, $validated, $audit): array {
-            return DB::transaction(function () use ($request, $tool, $validated, $audit, &$storedPaths): array {
+        $removedPaths = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $tool, $validated, $audit, $cache): array {
+            return DB::transaction(function () use ($request, $tool, $validated, $audit, $cache, &$storedPaths): array {
+                // The route binding read the tool before this transaction. Read it again with a lock
+                // and carry on with the current row: the owner may have approved or rejected the tool
+                // in between, and the "edited by a non-owner → pending" rule must start from that state.
+                // (Otherwise the reset is a no-op on a stale `pending`, Eloquent sees nothing dirty,
+                // and an approval survives an edit the owner never saw.)
+                $current = Tool::query()->lockForUpdate()->findOrFail($tool->getKey());
+                $tool->setRawAttributes($current->getAttributes(), true);
+
                 $oldStatus = $tool->status;
 
                 $tool->fill($this->toolAttributes($validated));
@@ -132,6 +142,7 @@ class ToolController extends Controller
                         'changed' => $changed,
                         'status' => ['old' => $oldStatus->value, 'new' => $tool->status->value],
                     ]);
+                    $cache->forgetToolCaches();
                 }
 
                 return $removedPaths;
@@ -144,13 +155,14 @@ class ToolController extends Controller
         return $this->resourceFor($tool);
     }
 
-    public function destroy(Tool $tool, AuditLogger $audit): Response
+    public function destroy(Tool $tool, AuditLogger $audit, CacheInvalidator $cache): Response
     {
-        DB::transaction(function () use ($tool, $audit): void {
+        DB::transaction(function () use ($tool, $audit, $cache): void {
             // Logged first: the row keeps the name as `subject_label` once the tool is gone.
             $audit->log(AuditAction::ToolDeleted, $tool, ['status' => $tool->status->value]);
 
             $tool->delete(); // image rows go with it (cascade)
+            $cache->forgetToolCaches();
         });
 
         Storage::disk('public')->deleteDirectory("tools/{$tool->id}");
