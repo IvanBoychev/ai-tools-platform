@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/app/auth-provider";
@@ -65,6 +65,14 @@ export function useToolReview(onChanged: () => void) {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // A notice or error belongs to the visit that caused it: drop them when the page is hidden.
+  useEffect(() => {
+    return () => {
+      setNotice(null);
+      setError(null);
+    };
+  }, []);
 
   async function send(
     tool: ReviewTarget,
@@ -168,7 +176,17 @@ function RejectDialog({
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  // Cache Components keeps the page alive, so the form is cleared explicitly when it closes.
+  // Cache Components keeps a visited page alive (hidden) with its state, and cleans effects up when
+  // it is hidden: a dialog left open (Back button) or a half-typed reason must not come back.
+  useEffect(() => {
+    return () => {
+      setOpen(false);
+      setReason("");
+      setError(null);
+    };
+  }, []);
+
+  // The form is also cleared explicitly when the dialog closes.
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {

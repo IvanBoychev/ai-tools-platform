@@ -74,6 +74,11 @@ export default function UsersList() {
     };
   }, [status, reload, refresh]);
 
+  // An error message belongs to the visit that caused it: drop it when the page is hidden.
+  useEffect(() => {
+    return () => setActionError(null);
+  }, []);
+
   if (status !== "authenticated") {
     return <Loading />;
   }

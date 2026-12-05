@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { useAuth } from "@/app/auth-provider";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/api";
 import type { AdminSettings, TwoFactorPolicyValue } from "@/lib/types";
 
-import { InlineError, Loading } from "../../tools/status-views";
+import { InlineError, InlineNotice, Loading } from "../../tools/status-views";
 import { LoadFailure } from "../admin-states";
 import { useAdminData } from "../use-admin-data";
 
@@ -42,13 +42,27 @@ const POLICY_OPTIONS: {
 /** The 2FA policy. Saving is a sensitive action: the API asks for the password again (423 → password dialog). */
 export default function SettingsForm() {
   const { refresh } = useAuth();
-  const { authenticated, data, error, reload } =
+  const { authenticated, data, loading, error, reload } =
     useAdminData<AdminSettings>("/api/admin/settings");
   const [selected, setSelected] = useState<TwoFactorPolicyValue | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  if (!authenticated) {
+  // Cache Components keeps a visited page alive, hidden, with its state; effects are cleaned up when
+  // it is hidden. A security setting must always show the saved value, so leaving the page drops any
+  // unsaved selection and asks the API again (the bumped `reload` key makes the fetch effect run
+  // again when the page is shown, and `loading` keeps the stale value off the screen until then).
+  useEffect(() => {
+    return () => {
+      setSelected(null);
+      setProblem(null);
+      setNotice(null);
+      reload();
+    };
+  }, [reload]);
+
+  if (!authenticated || loading) {
     return <Loading />;
   }
   if (error !== null) {
@@ -65,6 +79,7 @@ export default function SettingsForm() {
     event.preventDefault();
     setBusy(true);
     setProblem(null);
+    setNotice(null);
     try {
       await api.put<AdminSettings>("/api/admin/settings", {
         two_factor_policy: value,
@@ -73,11 +88,14 @@ export default function SettingsForm() {
       setSelected(null);
       reload();
     } catch (caught) {
-      if (
-        caught instanceof PasswordConfirmationCancelledError ||
-        caught instanceof TwoFactorRequiredError
-      ) {
-        return; // nothing was saved / the global handler is moving the user
+      if (caught instanceof PasswordConfirmationCancelledError) {
+        // Nothing was saved: show the saved value again, not the draft, and say so.
+        setSelected(null);
+        setNotice("Промяната не е запазена.");
+        return;
+      }
+      if (caught instanceof TwoFactorRequiredError) {
+        return; // the global handler is moving the user
       }
       if (caught instanceof UnauthenticatedError) {
         void refresh();
@@ -127,6 +145,8 @@ export default function SettingsForm() {
           ))}
         </fieldset>
 
+        {/* The status region exists before it has text, so screen readers announce the notice. */}
+        <div role="status">{notice && <InlineNotice>{notice}</InlineNotice>}</div>
         {problem && <InlineError>{problem}</InlineError>}
 
         <div className="flex flex-wrap items-center gap-4">

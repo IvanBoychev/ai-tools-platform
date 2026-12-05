@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -43,8 +43,16 @@ export default function ConfirmAction({
   disabled: boolean;
   onConfirm: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+
+  // Cache Components keeps a visited page alive (hidden) with its state, and cleans effects up when
+  // it is hidden: a confirmation left open (Back button) must not be waiting when the page returns.
+  useEffect(() => {
+    return () => setOpen(false);
+  }, []);
+
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
         <Button variant={variant} disabled={disabled} aria-label={ariaLabel}>
           {label}
