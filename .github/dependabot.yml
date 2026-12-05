@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # Only GitHub Actions versions are bumped by PRs.
+  # npm and Composer: alerts only (repo Settings), to keep the noise low.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
