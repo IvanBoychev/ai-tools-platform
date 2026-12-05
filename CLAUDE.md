@@ -105,6 +105,7 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - `Storage::fake('public')` is set globally in `tests/TestCase.php` (a test once deleted real uploads); never write tests that touch the real `public` disk.
 - `curl.exe` on Windows mangles Cyrillic in arguments; test Cyrillic payloads from a file, a Pest test or the browser.
 - Tests: JSON columns (`audit_logs.metadata`): never `assertSame` on decoded arrays with 2+ keys, MySQL reorders keys (SQLite does not, so only CI fails); use `assertEquals` / `assertEqualsCanonicalizing`.
+- PowerShell: multi-line text for `gh` or `git` goes through a file, never an inline string (`gh pr edit --body-file <file>`, `git commit -F <file>`); an inline `--body "…"` lost all newlines in the PR description once. Write the file outside the repo (scratchpad) with LF endings, and verify with `gh pr view <n> --json body`.
 - Details: `docs/setup/windows-and-docker.md`, one-time setup: `docs/setup/day-1-bootstrap.md`.
 
 ## Decisions (one line each; reasoning in `docs/decisions.md`)
