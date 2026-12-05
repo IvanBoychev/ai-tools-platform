@@ -62,6 +62,9 @@ export async function submitCredentials(
   await page.getByRole('button', { name: 'Вход' }).click();
 }
 
+/** A second owner session for the logout test (logging out ends the session on the server). */
+export const OWNER_LOGOUT_FILE = path.join(__dirname, '..', '.auth', 'owner-logout.json');
+
 /** Where the logged-in browser state (cookies) of a role is stored. */
 export function authFile(role: RoleValue): string {
   return path.join(__dirname, '..', '.auth', `${role}.json`);

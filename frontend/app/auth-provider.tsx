@@ -83,8 +83,12 @@ export default function AuthProvider({
     await api.post("/logout");
     setUser(null);
     setStatus("guest");
-    router.push("/login");
-  }, [router]);
+    // A full page load, not `router.push`: with `cacheComponents` the pages the user visited stay
+    // mounted (hidden), so the next person to log in on this tab would still have the previous
+    // user's /admin and /users data in the DOM and in React state.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the full load is the point
+    window.location.assign("/login");
+  }, []);
 
   // Initial load: who is logged in? `cancelled` avoids updating state after unmount.
   useEffect(() => {

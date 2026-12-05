@@ -1,5 +1,5 @@
 import { allowErrors, expect, GUEST_SESSION_PROBE, test } from '../support/fixtures';
-import { authFile, gotoLogin, USERS } from '../support/users';
+import { authFile, gotoLogin, OWNER_LOGOUT_FILE, PASSWORD, USERS } from '../support/users';
 
 test.describe('dashboard per role', () => {
   for (const user of USERS) {
@@ -23,6 +23,54 @@ test.describe('dashboard per role', () => {
       });
     });
   }
+});
+
+test.describe('logout leaves nothing of the previous user in the page', () => {
+  // The owner's own session (not `owner.json`): „Изход“ ends it on the server.
+  test.use({
+    storageState: OWNER_LOGOUT_FILE,
+    expectedConsoleErrors: allowErrors(GUEST_SESSION_PROBE),
+  });
+
+  // Security review of the whole PR, L1: logout was a client-side navigation, so with
+  // `cacheComponents` the visited /users and /admin pages stayed mounted (hidden) and the next
+  // user on the same tab could see their data (Back button, devtools, a screen reader).
+  test('the owner\'s /users and /admin data is gone from the DOM when qa logs in on the same page', async ({
+    page,
+  }) => {
+    const owner = USERS.find((u) => u.role === 'owner')!;
+    const qa = USERS.find((u) => u.role === 'qa')!;
+    const ownerOnlyEmail = 'nikoleta@designer.local'; // another user's email: only /users shows it
+    const nav = page.getByRole('navigation', { name: 'Основно меню' });
+
+    // Client-side navigation only (links, no page.goto), so the visited pages stay mounted.
+    await page.goto('/dashboard');
+    await nav.getByRole('link', { name: 'Потребители' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Потребители' })).toBeVisible();
+    await expect(page.getByText(ownerOnlyEmail).first()).toBeAttached();
+    await nav.getByRole('link', { name: /^Администрация/ }).click();
+    await page.getByRole('link', { name: 'Одит лог' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Одит лог' })).toBeVisible();
+
+    await page.getByRole('button', { name: owner.name }).click();
+    await page.getByRole('menuitem', { name: 'Изход' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.waitForLoadState('networkidle');
+
+    // qa logs in on this very page (no page.goto: that would be a new document and prove nothing).
+    await page.getByLabel('Имейл').fill(qa.email);
+    await page.getByLabel('Парола').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Вход' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(`Здравей, ${qa.name}!`);
+
+    // `includeHidden`: a page kept alive by `cacheComponents` is hidden, not removed. The count is
+    // read from the DOM (not `page.content()`, which also holds framework payloads and is huge).
+    const hidden = (name: string) => page.getByRole('heading', { name, includeHidden: true });
+    await expect(hidden('Одит лог')).toHaveCount(0);
+    await expect(hidden('Потребители')).toHaveCount(0);
+    expect(await page.locator('body').textContent()).not.toContain(ownerOnlyEmail);
+  });
 });
 
 test.describe('invalid login', () => {
