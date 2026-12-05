@@ -63,7 +63,8 @@ class ToolAuditLogTest extends TestCase
         $this->assertSame($tool->id, $row->subject_id);
         $this->assertSame('Brand New Name', $row->subject_label);
         $this->assertEqualsCanonicalizing(['name', 'url', 'roles'], $row->metadata['changed']);
-        $this->assertSame(['old' => 'approved', 'new' => 'pending'], $row->metadata['status']);
+        // assertEquals: MySQL's JSON column reorders object keys, so key order must not matter.
+        $this->assertEquals(['old' => 'approved', 'new' => 'pending'], $row->metadata['status']);
         $encoded = json_encode($row->metadata);
         $this->assertStringNotContainsString('Brand New Name', $encoded);
         $this->assertStringNotContainsString('secret-host', $encoded);
@@ -81,7 +82,7 @@ class ToolAuditLogTest extends TestCase
         $row = AuditLog::where('action', AuditAction::ToolUpdated)->sole();
         $this->assertSame($owner->id, $row->user_id);
         $this->assertSame(['description'], $row->metadata['changed']);
-        $this->assertSame(['old' => 'rejected', 'new' => 'rejected'], $row->metadata['status']);
+        $this->assertEquals(['old' => 'rejected', 'new' => 'rejected'], $row->metadata['status']);
     }
 
     public function test_deleting_logs_the_name_and_the_row_outlives_the_tool(): void

@@ -206,7 +206,8 @@ class ToolApprovalStatusTest extends TestCase
         $this->assertNull($tool->fresh()->reviewed_at);
         $row = AuditLog::where('action', AuditAction::ToolUpdated)->sole();
         $this->assertSame($expectedChanged, $row->metadata['changed']);
-        $this->assertSame(['old' => 'approved', 'new' => 'pending'], $row->metadata['status']);
+        // assertEquals: MySQL's JSON column reorders object keys, so key order must not matter.
+        $this->assertEquals(['old' => 'approved', 'new' => 'pending'], $row->metadata['status']);
     }
 
     public function test_review_fields_sent_on_update_are_ignored(): void
