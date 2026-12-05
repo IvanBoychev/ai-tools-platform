@@ -1,8 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { Browser, Page, TestInfo } from '@playwright/test';
 
 import { ApiClient } from '../support/api';
 import { allowErrors, expect, guardContext, test } from '../support/fixtures';
-import { authFile } from '../support/users';
+import { authFile, type RoleValue } from '../support/users';
 
 // Seeded by CategorySeeder.
 const CATEGORY = 'Асистенти за код';
@@ -102,50 +102,92 @@ test.describe('tool lifecycle (frontend role)', () => {
   });
 });
 
-test.describe('edit and delete permissions', () => {
+/**
+ * The tool page as another role, in a fresh context with the same console guard as the
+ * fixture: the tool is there, with the edit and delete actions. Used as the "control" next
+ * to an assertion that something is missing (without it, "count 0" could also mean "the
+ * page never loaded").
+ */
+async function expectToolWithActions(
+  browser: Browser,
+  baseURL: string | undefined,
+  testInfo: TestInfo,
+  role: RoleValue,
+  toolId: number,
+  toolName: string,
+): Promise<void> {
+  const context = await browser.newContext({ baseURL, storageState: authFile(role) });
+  const guard = guardContext(context, testInfo);
+  const page = await context.newPage();
+  await page.goto(`/tools/${toolId}`);
+  await expect(page.getByRole('heading', { level: 1, name: toolName })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Редактирай' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Изтрий', exact: true })).toBeVisible();
+  await guard.finish();
+  await context.close();
+}
+
+test.describe('visibility and permissions', () => {
   // The default page acts as `qa`: neither the creator nor the owner.
-  test.use({ storageState: authFile('qa') });
+  test.use({
+    storageState: authFile('qa'),
+    // The first test opens a hidden tool on purpose: GET /api/tools/{id} → 404.
+    expectedConsoleErrors: allowErrors(/status of 404.*\/api\/tools\/\d+:\d/),
+  });
 
-  let toolId: number;
-  let toolName: string;
+  let pendingId: number;
+  let pendingName: string;
+  let approvedId: number;
 
-  // The tool belongs to `frontend`; the data is prepared through the API.
+  // A new tool of `frontend` is pending, so hidden from everyone but its author and the owner.
+  // `Cursor` is a seeded, approved tool of `frontend`. The data is prepared through the API.
   test.beforeAll(async () => {
-    toolName = uniqueName('permissions');
+    pendingName = uniqueName('pending');
     const api = await ApiClient.as('frontend');
-    toolId = await api.createTool(toolName, CATEGORY);
+    pendingId = await api.createTool(pendingName, CATEGORY);
+    approvedId = await api.findToolId('Cursor');
     await api.dispose();
   });
 
   test.afterAll(async () => {
     const api = await ApiClient.as('frontend');
-    await api.deleteTool(toolId);
+    await api.deleteTool(pendingId);
     await api.dispose();
   });
 
-  test('only the creator and the owner see edit and delete', async ({
+  test('a pending tool is hidden from others, but its author and the owner see it', async ({
+    page,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    // Someone else: the same "not found" view as for a missing tool, and no trace in the list.
+    await page.goto(`/tools/${pendingId}`);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Инструментът не е намерен.' }),
+    ).toBeVisible();
+    await page.goto('/tools');
+    await searchFor(page, pendingName);
+    await expect(page.getByText('Няма инструменти по тези филтри.')).toBeVisible();
+
+    // Controls: the author and the owner do see it.
+    for (const role of ['frontend', 'owner'] as const) {
+      await expectToolWithActions(browser, baseURL, testInfo, role, pendingId, pendingName);
+    }
+  });
+
+  test('on an approved tool only the creator and the owner see edit and delete', async ({
     page,
     browser,
     baseURL,
   }, testInfo) => {
     // A user who is neither: sees the tool, but no actions.
-    await page.goto(`/tools/${toolId}`);
-    await expect(page.getByRole('heading', { level: 1, name: toolName })).toBeVisible();
+    await page.goto(`/tools/${approvedId}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Cursor' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Редактирай' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Изтрий', exact: true })).toHaveCount(0);
 
-    // Controls: the same page does show the actions to the creator and to the
-    // owner. Without these, "count 0" could also mean "the page never loaded".
     for (const role of ['frontend', 'owner'] as const) {
-      const context = await browser.newContext({ baseURL, storageState: authFile(role) });
-      const guard = guardContext(context, testInfo); // hand-made context: same console guard
-      const other = await context.newPage();
-      await other.goto(`/tools/${toolId}`);
-      await expect(other.getByRole('heading', { level: 1, name: toolName })).toBeVisible();
-      await expect(other.getByRole('link', { name: 'Редактирай' })).toBeVisible();
-      await expect(other.getByRole('button', { name: 'Изтрий', exact: true })).toBeVisible();
-      await guard.finish();
-      await context.close();
+      await expectToolWithActions(browser, baseURL, testInfo, role, approvedId, 'Cursor');
     }
   });
 });

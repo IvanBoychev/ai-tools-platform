@@ -1,10 +1,15 @@
 import { ClickableTile } from "@/components/ui/tile";
-import { RoleTag, Tag } from "@/components/ui/tag";
+import { RoleTag, StatusTag, Tag } from "@/components/ui/tag";
 import type { ToolListItem } from "@/lib/types";
 
 const MAX_ROLE_TAGS = 3;
 
-/** One tool as a clickable tile: the whole tile is the link (no nested interactive elements). */
+/**
+ * One tool as a clickable tile: the whole tile is the link (no nested interactive elements).
+ * A tool that is not approved shows its review status tag, on every list. The API sends `status`
+ * only to the tool's author and the owner (the key is missing for everyone else), so nobody else
+ * ever sees a tag; an approved tool shows none. Display only: the API decides who gets the field.
+ */
 export default function ToolCard({ tool }: { tool: ToolListItem }) {
   const shownRoles = tool.roles.slice(0, MAX_ROLE_TAGS);
   const hiddenRoles = tool.roles.length - shownRoles.length;
@@ -12,6 +17,11 @@ export default function ToolCard({ tool }: { tool: ToolListItem }) {
   return (
     <ClickableTile href={`/tools/${tool.id}`} className="flex h-full flex-col gap-2">
       <h3 className="text-heading-01">{tool.name}</h3>
+      {tool.status && tool.status.value !== "approved" && (
+        <StatusTag status={tool.status.value} className="self-start">
+          {tool.status.label}
+        </StatusTag>
+      )}
       <p className="line-clamp-2 text-body-compact text-text-secondary">
         {tool.description}
       </p>

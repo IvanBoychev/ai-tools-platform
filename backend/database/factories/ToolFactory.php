@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\Role;
+use App\Enums\ToolStatus;
 use App\Models\Tool;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -27,7 +28,49 @@ class ToolFactory extends Factory
             'description' => fake()->sentence(),
             'usage' => fake()->paragraph(),
             'examples' => null,
+            // Approved by default, so tests about other things see the tool without extra setup.
+            // (The database default is `pending`: a row inserted without a status stays hidden.)
+            'status' => ToolStatus::Approved,
         ];
+    }
+
+    /**
+     * Waiting for the owner's review.
+     */
+    public function pending(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ToolStatus::Pending,
+            'reviewed_by' => null,
+            'reviewed_at' => null,
+            'rejection_reason' => null,
+        ]);
+    }
+
+    /**
+     * Approved by an owner.
+     */
+    public function approved(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ToolStatus::Approved,
+            'reviewed_by' => User::factory()->withRole(Role::Owner),
+            'reviewed_at' => now(),
+            'rejection_reason' => null,
+        ]);
+    }
+
+    /**
+     * Rejected by an owner, with the reason the author sees.
+     */
+    public function rejected(string $reason = 'Не отговаря на изискванията.'): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'status' => ToolStatus::Rejected,
+            'reviewed_by' => User::factory()->withRole(Role::Owner),
+            'reviewed_at' => now(),
+            'rejection_reason' => $reason,
+        ]);
     }
 
     /**

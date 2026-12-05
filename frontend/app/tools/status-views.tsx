@@ -1,4 +1,4 @@
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, InfoIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -47,6 +47,16 @@ export function InlineError({
         <span>{children}</span>
       </p>
       {action}
+    </div>
+  );
+}
+
+/** Inline information (not an error): icon + text, an `interactive` stripe instead of `error`. */
+export function InlineNotice({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 border-l-4 border-interactive bg-layer p-4">
+      <InfoIcon aria-hidden className="mt-px size-4 shrink-0 text-interactive" />
+      <p className="text-body-compact text-text-primary">{children}</p>
     </div>
   );
 }

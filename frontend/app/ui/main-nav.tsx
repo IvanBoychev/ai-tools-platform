@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/app/auth-provider";
+import NavBadge from "@/app/ui/nav-badge";
 import { isActive, navItemsFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +37,10 @@ export function MainNavView({ pathname }: { pathname: string | null }) {
                 )}
               >
                 {item.label}
+                <NavBadge
+                  badge={item.badge}
+                  className="bg-text-on-color text-shell"
+                />
               </Link>
             </li>
           );

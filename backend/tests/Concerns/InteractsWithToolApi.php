@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Enums\Role;
+use App\Enums\ToolStatus;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Tool;
@@ -61,6 +62,74 @@ trait InteractsWithToolApi
             ['_method' => 'PUT', ...$payload],
             ['Accept' => 'application/json'],
         );
+    }
+
+    /**
+     * Approve a tool the way the admin UI does: with the `updated_at` the owner saw, which is
+     * the tool's current one unless `$body` says otherwise.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    protected function approveTool(User $owner, Tool $tool, array $body = []): TestResponse
+    {
+        return $this->actingAs($owner)->postJson("/api/admin/tools/{$tool->id}/approve", [
+            'updated_at' => $tool->fresh()?->updated_at->toJSON(),
+            ...$body,
+        ]);
+    }
+
+    /**
+     * Reject a tool the way the admin UI does (see `approveTool()`), with a reason unless `$body` replaces it.
+     *
+     * @param  array<string, mixed>  $body
+     */
+    protected function rejectTool(User $owner, Tool $tool, array $body = []): TestResponse
+    {
+        return $this->actingAs($owner)->postJson("/api/admin/tools/{$tool->id}/reject", [
+            'reason' => 'Причина за отказ.',
+            'updated_at' => $tool->fresh()?->updated_at->toJSON(),
+            ...$body,
+        ]);
+    }
+
+    /**
+     * A tool in the given review state, written by `$author` (a new user when omitted).
+     * Reviewed states carry a reviewer, like a real review would.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function toolWithStatus(ToolStatus $status, ?User $author = null, array $attributes = []): Tool
+    {
+        $factory = match ($status) {
+            ToolStatus::Pending => Tool::factory()->pending(),
+            ToolStatus::Approved => Tool::factory()->approved(),
+            ToolStatus::Rejected => Tool::factory()->rejected(),
+        };
+
+        return $factory->for($author ?? User::factory()->create(), 'creator')->create($attributes);
+    }
+
+    /**
+     * The payload of the edit form left untouched: every field holds what the tool already has
+     * (categories, roles and tags in reverse order, which must not count as a change).
+     *
+     * @return array<string, mixed>
+     */
+    protected function unchangedPayload(Tool $tool): array
+    {
+        $tool->load(['categories', 'roles', 'tags']);
+
+        return [
+            'name' => $tool->name,
+            'url' => $tool->url,
+            'documentation_url' => $tool->documentation_url,
+            'description' => $tool->description,
+            'usage' => $tool->usage,
+            'examples' => $tool->examples,
+            'category_ids' => $tool->categories->pluck('id')->reverse()->values()->all(),
+            'roles' => $tool->roles->map(fn ($toolRole): string => $toolRole->role->value)->reverse()->values()->all(),
+            'tags' => $tool->tags->pluck('name')->reverse()->values()->all(),
+        ];
     }
 
     /**

@@ -15,7 +15,11 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout'],
+    // Every route the SPA calls from the browser. Fortify's routes live outside `api/*`:
+    // `two-factor-challenge` (login step 2) and `user/*` (password confirmation, 2FA setup).
+    // Day 4 Stage 3b found them missing: the browser blocks the request, no backend test sees it.
+    // `Tests\Feature\Http\CorsTest` walks the Fortify routes, so a new one cannot be forgotten.
+    'paths' => ['api/*', 'sanctum/csrf-cookie', 'login', 'logout', 'two-factor-challenge', 'user/*'],
 
     'allowed_methods' => ['*'],
 

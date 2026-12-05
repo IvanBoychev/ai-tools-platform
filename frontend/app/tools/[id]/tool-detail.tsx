@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ReviewMessages, useToolReview } from "@/app/admin/review-actions";
 import Markdown from "@/app/ui/markdown";
 import { useRequireAuth } from "@/app/use-require-auth";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import type { Tool } from "@/lib/types";
 
 import { ErrorBox, Loading, NotFound } from "../status-views";
 import DeleteTool from "./delete-tool";
+import ReviewBanner from "./review-banner";
 
 type DetailError = "not-found" | "network" | "other";
 
@@ -40,9 +42,12 @@ const LINK_CLASS = "focus-ring hover:underline";
 
 export default function ToolDetail() {
   const { id } = useParams<{ id: string }>();
-  const { status, refresh } = useRequireAuth();
+  const { status, user, refresh } = useRequireAuth();
   const [reload, setReload] = useState(0);
   const [result, setResult] = useState<DetailResult | null>(null);
+  // The owner's „Одобри“ / „Откажи“. After a review, or a 409 („edited meanwhile“), the tool is
+  // loaded again so the next try sends the version that is really there.
+  const review = useToolReview(() => setReload((count) => count + 1));
 
   // A non-numeric id can never exist: no request needed.
   const validId = /^\d+$/.test(id);
@@ -82,7 +87,11 @@ export default function ToolDetail() {
     return <NotFound />;
   }
 
-  const current = result?.id === key ? result : null;
+  const fresh = result?.id === key ? result : null;
+  // While it reloads (after a review) keep showing the same tool instead of a blank „Зареждане…“.
+  const previous =
+    fresh === null && result?.tool?.id === Number(id) ? result : null;
+  const current = fresh ?? previous;
   if (current === null) {
     return <Loading />;
   }
@@ -99,6 +108,7 @@ export default function ToolDetail() {
   }
 
   const tool = current.tool;
+  const viewerIsOwner = user?.role.value === "owner";
 
   return (
     <article className="flex flex-col gap-8">
@@ -112,6 +122,16 @@ export default function ToolDetail() {
 
       {/* Reading column: max 70ch. */}
       <div className="flex max-w-[70ch] flex-col gap-8">
+        {viewerIsOwner && <ReviewMessages review={review} />}
+        {user && (
+          <ReviewBanner
+            tool={tool}
+            viewerId={user.id}
+            viewerIsOwner={viewerIsOwner}
+            review={review}
+          />
+        )}
+
         <header className="flex flex-col gap-4">
           <h1 className="text-heading-03 text-text-primary">{tool.name}</h1>
           <p className="text-body text-text-secondary">{tool.description}</p>

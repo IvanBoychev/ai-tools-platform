@@ -11,9 +11,33 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Machine-readable `code` of the JSON body (e.g. "two_factor_required"), or null. */
+    public readonly code: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
+  }
+}
+
+/** The API's `code` for "this user must set up 2FA first" (403). */
+export const TWO_FACTOR_REQUIRED_CODE = "two_factor_required";
+
+/**
+ * 403 `two_factor_required`: the user must have 2FA but has no confirmed one. The global
+ * handler has already sent them to the setup page; callers can ignore this error.
+ */
+export class TwoFactorRequiredError extends ApiError {
+  constructor(message = "Two-factor authentication is required.") {
+    super(403, message, TWO_FACTOR_REQUIRED_CODE);
+    this.name = "TwoFactorRequiredError";
+  }
+}
+
+/** 423 and the user closed the password dialog without confirming: nothing was sent. */
+export class PasswordConfirmationCancelledError extends ApiError {
+  constructor() {
+    super(423, "Password confirmation cancelled.");
+    this.name = "PasswordConfirmationCancelledError";
   }
 }
 
@@ -119,6 +143,32 @@ async function send(
   });
 }
 
+/**
+ * Global reactions to two answers every part of the app can get. Components register them
+ * (this module stays free of React): the auth provider handles 403 `two_factor_required`, the
+ * password dialog host handles 423.
+ */
+type Handlers = {
+  /** 403 with code `two_factor_required`: send the user to the 2FA setup. */
+  onTwoFactorRequired?: () => void;
+  /** 423: ask for the password. Resolves true once it is confirmed, false if cancelled. */
+  confirmPassword?: () => Promise<boolean>;
+};
+
+const handlers: Handlers = {};
+
+/** Registers handlers; returns a function that removes exactly these again. */
+export function configureApiHandlers(next: Handlers): () => void {
+  Object.assign(handlers, next);
+  return () => {
+    for (const key of Object.keys(next) as (keyof Handlers)[]) {
+      if (handlers[key] === next[key]) {
+        delete handlers[key];
+      }
+    }
+  };
+}
+
 async function request<T>(
   method: Method,
   path: string,
@@ -130,6 +180,17 @@ async function request<T>(
   // or reset DB). Fetch a fresh cookie and retry exactly once.
   if (response.status === 419) {
     response = await send(method, path, body, true);
+  }
+
+  // 423 = Fortify's `password.confirm`: a sensitive action needs the password again. React to
+  // the status only (the body text is English). Ask once, then retry the request once; a second
+  // 423 is an error like any other.
+  if (response.status === 423) {
+    const confirmed = (await handlers.confirmPassword?.()) ?? false;
+    if (!confirmed) {
+      throw new PasswordConfirmationCancelledError();
+    }
+    response = await send(method, path, body, false);
   }
 
   if (response.ok) {
@@ -150,13 +211,20 @@ async function request<T>(
         message,
         parseRetryAfter(response.headers.get("Retry-After")),
       );
+    case 403:
+      if (data?.code === TWO_FACTOR_REQUIRED_CODE) {
+        handlers.onTwoFactorRequired?.();
+        throw new TwoFactorRequiredError(message);
+      }
+      throw new ApiError(403, message, data?.code ?? null);
     default:
-      throw new ApiError(response.status, message);
+      throw new ApiError(response.status, message, data?.code ?? null);
   }
 }
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
 };

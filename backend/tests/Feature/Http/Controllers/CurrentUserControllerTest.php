@@ -3,13 +3,16 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\Role;
+use App\Enums\TwoFactorPolicy;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\InteractsWithTwoFactor;
 use Tests\TestCase;
 
 class CurrentUserControllerTest extends TestCase
 {
+    use InteractsWithTwoFactor;
     use LazilyRefreshDatabase;
 
     /**
@@ -55,7 +58,30 @@ class CurrentUserControllerTest extends TestCase
             'name' => $user->name,
             'email' => $user->email,
             'role' => ['value' => $value, 'label' => $label],
+            // An owner always has a confirmed 2FA in tests (factory) and must have one.
+            'two_factor_enabled' => $role === Role::Owner,
+            'two_factor_required' => $role === Role::Owner,
         ]);
+    }
+
+    public function test_reports_the_2fa_state_as_booleans(): void
+    {
+        $unconfirmed = User::factory()->withUnconfirmedTwoFactor()->create();
+        $confirmed = User::factory()->withTwoFactor()->create();
+
+        $this->actingAs($unconfirmed)->getJson('/api/user')->assertJsonFragment(['two_factor_enabled' => false]);
+        $this->actingAs($confirmed)->getJson('/api/user')->assertJsonFragment(['two_factor_enabled' => true]);
+    }
+
+    public function test_the_2fa_required_flag_follows_the_policy(): void
+    {
+        $qa = User::factory()->withRole(Role::Qa)->create();
+        $this->actingAs($qa)->getJson('/api/user')->assertJsonFragment(['two_factor_required' => false]);
+
+        $this->setTwoFactorPolicy(TwoFactorPolicy::All);
+
+        // Locked out by the policy, but `GET /api/user` stays reachable to learn it.
+        $this->actingAs($qa)->getJson('/api/user')->assertOk()->assertJsonFragment(['two_factor_required' => true]);
     }
 
     #[DataProvider('secretFields')]

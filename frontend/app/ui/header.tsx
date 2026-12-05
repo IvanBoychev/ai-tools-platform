@@ -7,6 +7,7 @@ import { useAuth } from "@/app/auth-provider";
 import Clock from "@/app/ui/clock";
 import MainNav, { MainNavView } from "@/app/ui/main-nav";
 import MobileNav, { MobileNavView } from "@/app/ui/mobile-nav";
+import PendingCountSync from "@/app/ui/pending-count-sync";
 import UserMenu from "@/app/ui/user-menu";
 
 /**
@@ -19,6 +20,7 @@ export default function Header() {
 
   return (
     <header className="h-12 bg-shell text-text-on-color">
+      <PendingCountSync />
       <div className="mx-auto flex h-full w-full max-w-328 items-center justify-between px-4 lg:px-8">
         <div className="flex items-center">
           {/* usePathname() needs Suspense under cacheComponents; the fallback is the same markup without the active state, so nothing shifts. */}

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Policies;
 
 use App\Enums\Role;
+use App\Enums\ToolStatus;
 use App\Models\Tool;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -24,6 +25,51 @@ class ToolPolicyTest extends TestCase
         $this->assertTrue($user->can('viewAny', Tool::class));
         $this->assertTrue($user->can('view', $tool));
         $this->assertTrue($user->can('create', Tool::class));
+    }
+
+    /**
+     * Role × status × author or not, with the rule spelled out: the owner and the author see a
+     * tool in any status, everyone else only an approved one.
+     *
+     * @return array<string, array{Role, ToolStatus, bool, bool}>
+     */
+    public static function viewMatrix(): array
+    {
+        $cases = [];
+
+        foreach (self::allRoles() as $roleName => [$role]) {
+            foreach (ToolStatus::cases() as $status) {
+                foreach ([true, false] as $isAuthor) {
+                    $expected = $role === Role::Owner || $isAuthor || $status === ToolStatus::Approved;
+                    $who = $isAuthor ? 'author' : 'not the author';
+                    $cases["{$roleName}, {$who}, {$status->value}"] = [$role, $status, $isAuthor, $expected];
+                }
+            }
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('viewMatrix')]
+    public function test_view_follows_the_visibility_rule(Role $role, ToolStatus $status, bool $isAuthor, bool $expected): void
+    {
+        $user = User::factory()->withRole($role)->create();
+        $tool = $this->toolWithStatus($status, $isAuthor ? $user : null);
+
+        $this->assertSame($expected, $user->can('view', $tool));
+    }
+
+    #[DataProvider('allRoles')]
+    public function test_only_the_author_and_the_owner_may_see_the_review_details(Role $role): void
+    {
+        $user = User::factory()->withRole($role)->create();
+        $own = $this->toolWithStatus(ToolStatus::Rejected, $user);
+        $someoneElses = $this->toolWithStatus(ToolStatus::Rejected);
+        $withoutCreator = Tool::factory()->withoutCreator()->rejected()->create();
+
+        $this->assertTrue($user->can('viewReview', $own));
+        $this->assertSame($role === Role::Owner, $user->can('viewReview', $someoneElses));
+        $this->assertSame($role === Role::Owner, $user->can('viewReview', $withoutCreator));
     }
 
     #[DataProvider('allRoles')]

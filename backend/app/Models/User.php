@@ -10,13 +10,14 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Fortify\TwoFactorAuthenticatable;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, TwoFactorAuthenticatable;
 
     /**
      * Get the attributes that should be cast.
@@ -29,6 +30,23 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->role === Role::Owner;
+    }
+
+    /**
+     * Anything of a 2FA setup is stored: an unconfirmed secret, recovery codes or a confirmation.
+     * (`hasEnabledTwoFactorAuthentication()` from Fortify is stricter: confirmed only.)
+     */
+    public function hasAnyTwoFactorData(): bool
+    {
+        return $this->two_factor_secret !== null
+            || $this->two_factor_recovery_codes !== null
+            || $this->two_factor_confirmed_at !== null;
     }
 }

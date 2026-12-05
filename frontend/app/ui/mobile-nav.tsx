@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/app/auth-provider";
+import NavBadge from "@/app/ui/nav-badge";
 import { ThemeFieldset } from "@/app/ui/theme-choice";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +32,10 @@ const linkBase =
 export function MobileNavView({ pathname }: { pathname: string | null }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
-  const profileActive = pathname !== null && isActive(pathname, "/profile");
+  // Exact match: /profile/security has its own entry and must not mark „Профил“ as current too.
+  const profileActive = pathname === "/profile";
+  const securityActive =
+    pathname !== null && isActive(pathname, "/profile/security");
 
   if (!user) {
     return null;
@@ -89,6 +93,10 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
                         )}
                       >
                         {item.label}
+                        <NavBadge
+                          badge={item.badge}
+                          className="bg-interactive text-text-on-color"
+                        />
                       </Link>
                     </li>
                   );
@@ -106,6 +114,21 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
                     )}
                   >
                     Профил
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/profile/security"
+                    onClick={close}
+                    aria-current={securityActive ? "page" : undefined}
+                    className={cn(
+                      linkBase,
+                      securityActive
+                        ? "border-shell-active bg-layer-hover"
+                        : "border-transparent",
+                    )}
+                  >
+                    Сигурност
                   </Link>
                 </li>
               </ul>

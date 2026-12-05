@@ -1,7 +1,8 @@
+import { CheckIcon, ClockIcon, XIcon, type LucideIcon } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
-import type { RoleValue } from "@/lib/types";
+import type { RoleValue, ToolStatusValue } from "@/lib/types";
 
 /** Pill, 24 px high. The label is always shown (never colour alone). */
 const tagBase =
@@ -44,4 +45,40 @@ function RoleTag({
   );
 }
 
-export { RoleTag, Tag };
+const statusClass: Record<ToolStatusValue, string> = {
+  pending: "bg-status-pending-bg text-status-pending-text",
+  approved: "bg-status-approved-bg text-status-approved-text",
+  rejected: "bg-status-rejected-bg text-status-rejected-text",
+};
+
+const statusIcon: Record<ToolStatusValue, LucideIcon> = {
+  pending: ClockIcon,
+  approved: CheckIcon,
+  rejected: XIcon,
+};
+
+/**
+ * Review status tag: an icon and the label from the API, never colour alone
+ * (`children` is e.g. „Чака одобрение“).
+ */
+function StatusTag({
+  status,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"span"> & { status: ToolStatusValue }) {
+  const Icon = statusIcon[status];
+  return (
+    <span
+      data-slot="status-tag"
+      data-status={status}
+      className={cn(tagBase, "gap-1", statusClass[status], className)}
+      {...props}
+    >
+      <Icon aria-hidden className="size-3" />
+      {children}
+    </span>
+  );
+}
+
+export { RoleTag, StatusTag, Tag };

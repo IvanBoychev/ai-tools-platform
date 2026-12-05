@@ -1,5 +1,7 @@
 <?php
 
+use Laravel\Fortify\Features;
+
 return [
 
     /*
@@ -159,8 +161,13 @@ return [
     |
     */
 
-    // Login and logout only. Registration is disabled on purpose (internal platform,
-    // accounts are seeded). Re-enable features here one by one when they are needed.
-    'features' => [],
+    // Login, logout and TOTP two-factor authentication (Day 4). Registration, password reset and
+    // the other features are off on purpose (internal platform, accounts are seeded): enable them
+    // here one by one when they are needed.
+    // `confirm`: a new secret takes effect only after the user proves it with a code.
+    // `confirmPassword`: every 2FA management route sits behind `password.confirm` (JSON: 423).
+    'features' => [
+        Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]),
+    ],
 
 ];

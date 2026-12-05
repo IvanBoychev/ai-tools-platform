@@ -20,7 +20,12 @@ export const PAGES: PageSpec[] = [
   { key: 'tool-detail', path: (id) => `/tools/${id}`, heading: (name) => name },
   { key: 'tool-new', path: () => '/tools/new', heading: () => 'Нов инструмент' },
   { key: 'profile', path: () => '/profile', heading: () => 'Профил' },
+  { key: 'security', path: () => '/profile/security', heading: () => 'Сигурност' },
   { key: 'users', path: () => '/users', heading: () => 'Потребители' },
+  { key: 'admin-pending', path: () => '/admin', heading: () => 'Чакащи инструменти' },
+  { key: 'admin-tools', path: () => '/admin/tools', heading: () => 'Всички инструменти' },
+  { key: 'admin-audit', path: () => '/admin/audit', heading: () => 'Одит лог' },
+  { key: 'admin-settings', path: () => '/admin/settings', heading: () => 'Настройки' },
 ];
 
 /** Creates a tool for the detail page (as the owner). Returns id + name. */

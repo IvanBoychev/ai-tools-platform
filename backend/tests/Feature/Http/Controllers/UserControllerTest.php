@@ -38,10 +38,24 @@ class UserControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertExactJson([
-            ['id' => $ana->id, 'name' => 'Ана', 'email' => $ana->email, 'role' => ['value' => 'pm', 'label' => 'PM']],
-            ['id' => $boris->id, 'name' => 'Борис', 'email' => $boris->email, 'role' => ['value' => 'qa', 'label' => 'QA']],
-            ['id' => $owner->id, 'name' => 'Ива', 'email' => $owner->email, 'role' => ['value' => 'owner', 'label' => 'Owner']],
+            ['id' => $ana->id, 'name' => 'Ана', 'email' => $ana->email, 'role' => ['value' => 'pm', 'label' => 'PM'], 'two_factor_enabled' => false, 'two_factor_required' => false],
+            ['id' => $boris->id, 'name' => 'Борис', 'email' => $boris->email, 'role' => ['value' => 'qa', 'label' => 'QA'], 'two_factor_enabled' => false, 'two_factor_required' => false],
+            ['id' => $owner->id, 'name' => 'Ива', 'email' => $owner->email, 'role' => ['value' => 'owner', 'label' => 'Owner'], 'two_factor_enabled' => true, 'two_factor_required' => true],
         ]);
+    }
+
+    public function test_each_row_says_whether_the_user_has_2fa_without_exposing_it(): void
+    {
+        $owner = User::factory()->withRole(Role::Owner)->create();
+        $with = User::factory()->withTwoFactor()->create(['name' => 'Aaa']);
+        $unconfirmed = User::factory()->withUnconfirmedTwoFactor()->create(['name' => 'Bbb']);
+        $without = User::factory()->create(['name' => 'Ccc']);
+
+        $rows = collect($this->actingAs($owner)->getJson('/api/users')->assertOk()->json())->keyBy('id');
+
+        $this->assertTrue($rows[$with->id]['two_factor_enabled']);
+        $this->assertFalse($rows[$unconfirmed->id]['two_factor_enabled']);
+        $this->assertFalse($rows[$without->id]['two_factor_enabled']);
     }
 
     #[DataProvider('secretFields')]

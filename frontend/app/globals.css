@@ -52,6 +52,8 @@
   --error: #da1e28; /* error text and outlines only */
   --danger: #da1e28; /* danger button background (white text) */
   --success: #198038;
+  /* QR codes must stay dark on white in BOTH themes, or a scanner cannot read them. */
+  --qr-background: #ffffff;
 
   --floating-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
 
@@ -68,6 +70,17 @@
   --tag-qa-text: #004144;
   --tag-designer-bg: #e5e0df;
   --tag-designer-text: #3c3838;
+
+  /* Review status tags: background / text. Text contrast on its own background
+     (WCAG, computed): pending 7.11, approved 7.00, rejected 5.93. The text colour
+     also draws the stripe of the status banner (7.7-7.8 against `layer`).
+     Never blue (blue = actions); a tag always has an icon and a label too. */
+  --status-pending-bg: #fcf4d6;
+  --status-pending-text: #684e00;
+  --status-approved-bg: #defbe6;
+  --status-approved-text: #0e6027;
+  --status-rejected-bg: #ffd7d9;
+  --status-rejected-text: #a2191f;
 }
 
 [data-theme="dark"] {
@@ -98,6 +111,7 @@
   --error: #ff8389;
   --danger: #da1e28;
   --success: #42be65;
+  --qr-background: #ffffff;
 
   --floating-shadow: 0 2px 6px rgb(0 0 0 / 0.6);
 
@@ -113,6 +127,15 @@
   --tag-qa-text: #9ef0f0;
   --tag-designer-bg: #3c3838;
   --tag-designer-text: #e5e0df;
+
+  /* Contrast of the text on its background: pending 10.46, approved 7.00, rejected 8.74.
+     Banner stripe against `layer`: 13.7 / 13.7 / 11.5. */
+  --status-pending-bg: #483700;
+  --status-pending-text: #fcf4d6;
+  --status-approved-bg: #0e6027;
+  --status-approved-text: #defbe6;
+  --status-rejected-bg: #750e13;
+  --status-rejected-text: #ffd7d9;
 }
 
 /* ---- 3. shadcn variables -> our tokens (theme-independent) -------------- */
@@ -163,6 +186,7 @@
   --color-error: var(--error);
   --color-danger: var(--danger);
   --color-success: var(--success);
+  --color-qr-background: var(--qr-background);
 
   --color-tag-owner-bg: var(--tag-owner-bg);
   --color-tag-owner-text: var(--tag-owner-text);
@@ -176,6 +200,13 @@
   --color-tag-qa-text: var(--tag-qa-text);
   --color-tag-designer-bg: var(--tag-designer-bg);
   --color-tag-designer-text: var(--tag-designer-text);
+
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-pending-text: var(--status-pending-text);
+  --color-status-approved-bg: var(--status-approved-bg);
+  --color-status-approved-text: var(--status-approved-text);
+  --color-status-rejected-bg: var(--status-rejected-bg);
+  --color-status-rejected-text: var(--status-rejected-text);
 
   /* shadcn names (used by generated components) */
   --color-foreground: var(--foreground);

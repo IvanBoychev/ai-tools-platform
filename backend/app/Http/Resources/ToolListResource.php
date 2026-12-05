@@ -29,6 +29,16 @@ class ToolListResource extends JsonResource
             'categories' => CategoryResource::collection($this->whenLoaded('categories')),
             'roles' => RoleResource::collection($this->whenLoaded('roles', fn () => $this->orderedRoles())),
             'created_at' => $this->created_at,
+            // Only for the author and the owner. For everyone else the keys are not there at all.
+            // (`can` runs the policy: `can()` is false for a guest, who never gets here anyway.)
+            $this->mergeWhen($request->user()?->can('viewReview', $this->resource) ?? false, fn (): array => [
+                'status' => [
+                    'value' => $this->status->value,
+                    'label' => $this->status->label(),
+                ],
+                'rejection_reason' => $this->rejection_reason,
+                'reviewed_at' => $this->reviewed_at,
+            ]),
         ];
     }
 
