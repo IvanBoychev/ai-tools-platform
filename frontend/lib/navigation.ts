@@ -1,10 +1,11 @@
 import type { RoleValue } from "@/lib/types";
 
-/** `roles` omitted = visible to everyone. */
+/** `roles` omitted = visible to everyone. `badge`: a number shown next to the label. */
 export type NavItem = {
   href: string;
   label: string;
   roles?: RoleValue[];
+  badge?: "pending-tools";
 };
 
 /** One source for the desktop nav and the mobile sheet. */
@@ -12,6 +13,12 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Табло" },
   { href: "/tools", label: "Инструменти" },
   { href: "/users", label: "Потребители", roles: ["owner"] },
+  {
+    href: "/admin",
+    label: "Администрация",
+    roles: ["owner"],
+    badge: "pending-tools",
+  },
 ];
 
 /**

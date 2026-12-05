@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
  */
 export default function ConfirmAction({
   label,
+  ariaLabel,
   variant,
   title,
   description,
@@ -32,6 +33,8 @@ export default function ConfirmAction({
   onConfirm,
 }: {
   label: string;
+  /** Distinct name for the button when the same label repeats (rows of a table); starts with `label`. */
+  ariaLabel?: string;
   variant: "secondary" | "dangerGhost";
   title: string;
   description: ReactNode;
@@ -43,7 +46,7 @@ export default function ConfirmAction({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant={variant} disabled={disabled}>
+        <Button variant={variant} disabled={disabled} aria-label={ariaLabel}>
           {label}
         </Button>
       </AlertDialogTrigger>

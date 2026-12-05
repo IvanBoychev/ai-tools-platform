@@ -126,7 +126,7 @@ export default function ProfileView() {
           </div>
         ) : (
           <>
-            <ToolGrid tools={shown.data} busy={loading} />
+            <ToolGrid tools={shown.data} busy={loading} showStatus />
             <Pagination
               meta={shown.meta}
               hrefForPage={(next) =>

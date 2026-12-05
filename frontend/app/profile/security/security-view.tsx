@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import ConfirmAction from "@/app/ui/confirm-action";
 import { useRequireAuth } from "@/app/use-require-auth";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
@@ -22,7 +23,6 @@ import { needsTwoFactorSetup, tooManyRequestsMessage } from "@/lib/two-factor";
 import type { TwoFactorQrCode, TwoFactorSecretKey } from "@/lib/types";
 
 import { InlineError, InlineNotice, Loading } from "../../tools/status-views";
-import ConfirmAction from "./confirm-action";
 import EnableTwoFactor from "./enable-two-factor";
 import RecoveryCodes from "./recovery-codes";
 

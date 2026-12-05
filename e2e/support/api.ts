@@ -82,6 +82,36 @@ export class ApiClient {
     return ((await response.json()) as { id: number }).id;
   }
 
+  /**
+   * Edits a tool as this role (`POST` with `_method=PUT`, like the frontend). The tool must be one
+   * this role may edit. A real change by a non-owner sends an approved or rejected tool back to
+   * `pending`; for a pending tool it changes `updated_at` (the version the owner reviews).
+   */
+  async updateTool(id: number, name: string, categoryName: string, description: string): Promise<void> {
+    const categoryId = await this.categoryId(categoryName);
+    const response = await this.context.post(`/api/tools/${id}`, {
+      headers: await this.csrfHeaders(),
+      multipart: {
+        _method: 'PUT',
+        name,
+        url: 'https://example.com',
+        description,
+        usage: 'Safe to delete.',
+        'category_ids[]': String(categoryId),
+        'roles[]': 'frontend',
+      },
+    });
+    if (!response.ok()) {
+      throw new Error(`PUT /api/tools/${id} failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
+  /** The HTTP status of `GET /api/tools/{id}` for this role: 200 = visible, 404 = hidden (or gone). */
+  async toolHttpStatus(id: number): Promise<number> {
+    const response = await this.context.get(`/api/tools/${id}`);
+    return response.status();
+  }
+
   /** Deletes a tool. 404 is fine: it is already gone. */
   async deleteTool(id: number): Promise<void> {
     const response = await this.context.delete(`/api/tools/${id}`, {

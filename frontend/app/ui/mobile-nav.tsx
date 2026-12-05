@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/app/auth-provider";
+import NavBadge from "@/app/ui/nav-badge";
 import { ThemeFieldset } from "@/app/ui/theme-choice";
 import { Button } from "@/components/ui/button";
 import {
@@ -92,6 +93,10 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
                         )}
                       >
                         {item.label}
+                        <NavBadge
+                          badge={item.badge}
+                          className="bg-interactive text-text-on-color"
+                        />
                       </Link>
                     </li>
                   );

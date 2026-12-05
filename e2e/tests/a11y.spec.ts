@@ -1,5 +1,6 @@
-import { allowErrors, GUEST_SESSION_PROBE, test } from '../support/fixtures';
+import { allowErrors, expect, GUEST_SESSION_PROBE, test } from '../support/fixtures';
 import { checkA11y } from '../support/a11y';
+import { ApiClient } from '../support/api';
 import { createPageTool, deletePageTool, openPage, PAGES } from '../support/pages';
 import { emulateScheme, expectTheme, type Scheme } from '../support/theme';
 import { authFile, OWNER, submitCredentials } from '../support/users';
@@ -22,6 +23,43 @@ test.describe('accessibility: login challenge step', () => {
         await emulateScheme(page, scheme);
         await submitCredentials(page, OWNER.email);
         await page.getByRole('heading', { name: 'Двуфакторна проверка' }).waitFor({ state: 'visible' });
+        await expectTheme(page, scheme);
+        await checkA11y(page, testInfo);
+      });
+    });
+  }
+});
+
+// The admin queue with the „Откажи“ dialog open (a modal over a list with status data).
+test.describe('accessibility: reject dialog (admin queue)', () => {
+  let pending: { id: number; name: string };
+
+  test.beforeAll(async () => {
+    // The frontend role's tool is pending, so it is in the owner's queue.
+    const name = `E2E smoke a11y-reject ${Date.now()}`;
+    const author = await ApiClient.as('frontend');
+    try {
+      pending = { id: await author.createTool(name, 'Асистенти за код'), name };
+    } finally {
+      await author.dispose();
+    }
+  });
+  test.afterAll(async () => {
+    await deletePageTool(pending.id);
+  });
+
+  for (const scheme of SCHEMES) {
+    test.describe(`reject dialog / ${scheme}`, () => {
+      test.use({ storageState: authFile('owner'), expectedConsoleErrors: allowErrors() });
+
+      test('has no serious or critical violations', async ({ page }, testInfo) => {
+        await emulateScheme(page, scheme);
+        await page.goto('/admin');
+        const row = page.getByRole('listitem').filter({ hasText: pending.name });
+        await row.getByRole('button', { name: `Откажи ${pending.name}` }).click();
+        await expect(page.getByRole('dialog', { name: 'Отказ на инструмент' })).toBeVisible();
+        // The dialog and its overlay fade in (240 ms): axe would measure half-blended colours.
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
         await expectTheme(page, scheme);
         await checkA11y(page, testInfo);
       });

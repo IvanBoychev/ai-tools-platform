@@ -51,7 +51,7 @@ docker compose exec backend php artisan tinker --execute 'App\Models\Tool::where
 
 ## Accessibility, role navigation, theme (Day 3 Stage 5)
 
-- `tests/a11y.spec.ts`: axe (`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A + AA) on login, dashboard, tools list, tool detail, new-tool form, profile, profile/security, users, each in **light and dark**, plus the login **challenge step** (Day 4). Fails on `serious` and `critical`; the full violation list is attached to every report.
+- `tests/a11y.spec.ts`: axe (`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A + AA) on login, dashboard, tools list, tool detail, new-tool form, profile, profile/security, users, and the four admin pages (Day 4 Stage 4), each in **light and dark**, plus the login **challenge step** (Day 4). Fails on `serious` and `critical`; the full violation list is attached to every report.
 - **Dark mode is emulated**, not clicked: `page.emulateMedia({ colorScheme })` before `goto`, while the app theme stays "System". Each scan first asserts `<html data-theme>` equals the scheme (`support/theme.ts`).
 - `tests/navigation.spec.ts`: owner sees „Потребители“; `frontend` does not and `/users` shows the 403 view; the theme choice persists after reload; short viewports (200 % zoom): at 375×480 the mobile sheet scrolls so „Тъмна“ and „Изход“ are reachable, and at 1280×300 the user menu scrolls to „Изход“. The sheet test logs in fresh as `designer` because „Изход“ ends the session on the server.
 
@@ -76,10 +76,22 @@ The seeded owner has a confirmed 2FA with the fixed, public dev secret `AITOOLSD
 - Declared console errors (per test, never global): the password-confirmation 423 on `…/user/two-factor-authentication` (a fresh session has not confirmed its password: this is the app's trigger for the password dialog), 422 on `…/user/confirm-password` and `…/user/confirmed-two-factor-authentication` (typed wrong on purpose), 422 on `…/two-factor-challenge`, 403 under `/api/` in the policy test.
 - **Clock drift:** TOTP depends on the container clock. After a laptop sleep WSL2 can drift; if valid codes fail, compare `docker compose exec backend date -u` with the host clock.
 
+## Admin panel (Day 4, Stage 4)
+
+- `tests/admin.spec.ts` (owner, unless noted). Tools are created through the API as `frontend` (so they are **pending**) with `E2E smoke admin …` names, and deleted in `afterEach`.
+  - **Approve:** a pending tool is 404 for `qa` → „Одобри“ in the queue → toast, row gone, 200 for `qa`, the nav badge and „Чакащи (N)“ count down.
+  - **Reject:** the reason is required (error, then the `N / 500` counter); the author (second browser, guarded with `guardContext`) sees „Отказан“, the reason and the „редактираш → ново одобрение“ link, and the tag on `/profile`; the audit log row shows the reason and „Чака одобрение → Отказан“ (never raw JSON).
+  - **409:** the author edits through the API after the owner opened the queue; „Одобри“ shows the „променен, докато го преглеждаше“ notice, the tool stays pending, the list reloads, the second try approves. The 409 is declared per test. A 1.1 s wait before the edit: `updated_at` has a one-second precision.
+  - **From the list:** `/admin/tools?status=…&q=…` → the name links to the tool page → approve, takedown (with a reason), approve again; the banner copy differs for the owner and the author.
+  - **Access:** the owner sees „Администрация“ and its sub-navigation; `qa` does not, and `/admin` shows the 403 view (declared 403).
+  - **`/users`:** `twofa@qa.local` turns 2FA on in the test's own page; the owner (second browser) resets it with „Нулирай 2FA“ (alertdialog focuses „Отказ“; never offered for oneself). Whether the password dialog appears depends on whether the shared owner session confirmed its password in the last 15 minutes, so `confirmPasswordIfAsked` handles both and the 423 is declared.
+- `tests/a11y.spec.ts` also scans the four admin pages (`PAGES` in `support/pages.ts`) and the **queue with the reject dialog open**, each in light and dark.
+- `tests/two-factor-policy.spec.ts` (project `policy`, last) also saves the 2FA policy through `/admin/settings` and checks the audit row. Saving a policy of `all` is deliberately not in the main project.
+
 ## Screenshots (not part of `npm test`)
 
 ```powershell
-npm run screenshots     # 32 PNG in e2e/screenshots/ (gitignored)
+npm run screenshots     # 48 PNG in e2e/screenshots/ (gitignored)
 ```
 
 8 pages × 375 / 1280 px × light / dark, named `{page}-{width}-{theme}.png`.

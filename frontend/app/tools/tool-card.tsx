@@ -1,17 +1,31 @@
 import { ClickableTile } from "@/components/ui/tile";
-import { RoleTag, Tag } from "@/components/ui/tag";
+import { RoleTag, StatusTag, Tag } from "@/components/ui/tag";
 import type { ToolListItem } from "@/lib/types";
 
 const MAX_ROLE_TAGS = 3;
 
-/** One tool as a clickable tile: the whole tile is the link (no nested interactive elements). */
-export default function ToolCard({ tool }: { tool: ToolListItem }) {
+/**
+ * One tool as a clickable tile: the whole tile is the link (no nested interactive elements).
+ * `showStatus` adds the review status tag (only the author's own list, /profile, sets it).
+ */
+export default function ToolCard({
+  tool,
+  showStatus = false,
+}: {
+  tool: ToolListItem;
+  showStatus?: boolean;
+}) {
   const shownRoles = tool.roles.slice(0, MAX_ROLE_TAGS);
   const hiddenRoles = tool.roles.length - shownRoles.length;
 
   return (
     <ClickableTile href={`/tools/${tool.id}`} className="flex h-full flex-col gap-2">
       <h3 className="text-heading-01">{tool.name}</h3>
+      {showStatus && tool.status && (
+        <StatusTag status={tool.status.value} className="self-start">
+          {tool.status.label}
+        </StatusTag>
+      )}
       <p className="line-clamp-2 text-body-compact text-text-secondary">
         {tool.description}
       </p>

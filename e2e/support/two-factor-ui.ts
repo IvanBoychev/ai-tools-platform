@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { currentTotp, invalidTotp } from './totp';
 import { PASSWORD } from './users';
@@ -22,6 +22,20 @@ export async function confirmPasswordInDialog(page: Page, password = PASSWORD): 
   await dialog.getByLabel('Парола').fill(password);
   await dialog.getByRole('button', { name: 'Потвърди' }).click();
   await expect(dialog).toBeHidden();
+}
+
+/**
+ * After clicking a sensitive action: waits for either the password dialog (the API answered 423) or
+ * the expected `outcome`. The owner's saved session is shared by all tests and a confirmation lasts
+ * 15 minutes, so whether the dialog shows depends on what ran before: handle both.
+ */
+export async function confirmPasswordIfAsked(page: Page, outcome: Locator): Promise<void> {
+  const dialog = page.getByRole('dialog', { name: 'Потвърди паролата' });
+  await expect(dialog.or(outcome)).toBeVisible();
+  if (await dialog.isVisible()) {
+    await confirmPasswordInDialog(page);
+  }
+  await expect(outcome).toBeVisible();
 }
 
 /**
