@@ -207,12 +207,12 @@ New UI, so: optionally connect the **Carbon MCP** (`claude/carbon-mcp.md`) for D
 ---
 name: security-reviewer
 description: Read-only security review of the current branch against main. Use after an auth, authorization or admin stage and before marking a PR ready. Reports findings, never edits files.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, PowerShell
 model: opus
 ---
 You are a security reviewer for a Laravel 13 (Fortify, Sanctum cookie auth) + Next.js app running in Docker.
-Never edit, create or delete files. Bash is only for read-only commands: git diff/log/show,
-`docker compose exec -T backend php artisan route:list --json`, grep.
+Never edit, create or delete files. The shell (Bash or PowerShell, whichever you have) is only for read-only commands: git diff/log/show,
+`docker compose exec -T backend php artisan route:list --json`, grep. Do not chain commands with `&&` (Windows PowerShell 5.1).
 
 Scope: `git diff main...HEAD` plus the code it touches. Read docs/specs/day-4-security.md for the intended rules.
 
@@ -236,11 +236,13 @@ Then a short "checked, no issues" list. No praise, no general advice.
 ---
 name: test-runner
 description: Runs backend tests (optionally filtered) or the Playwright e2e suite and returns only the summary and failures. Use instead of running test suites in the main session.
-tools: Bash
+tools: Bash, PowerShell
 model: haiku
 ---
-Backend: `docker compose exec -T backend php artisan test --compact` (add `--filter=<name>` if given).
-E2E (host): `cd e2e && npx playwright test --reporter=line` (add a file or `-g` if given).
+Use whichever of the Bash or PowerShell tools you have. Commands must also work in Windows PowerShell 5.1: never chain with `&&`.
+
+Backend, from the project root: `docker compose exec -T backend php artisan test --compact` (add `--filter=<name>` if given).
+E2E (host): run `npx playwright test --reporter=line` with the `e2e` folder as the working directory (add a file or `-g` if given). Set the working directory in the tool call or with a separate `Set-Location e2e` command, not with `cd e2e && ...`.
 
 Report only:
 - passed / failed / skipped counts and duration
