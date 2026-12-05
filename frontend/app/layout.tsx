@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import AuthProvider from "./auth-provider";
 import Header from "./ui/header";
+import PasswordConfirmHost from "./ui/password-confirm";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -45,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             >
               {children}
             </main>
+            {/* Answers every 423 (password confirmation) with one shared dialog. */}
+            <PasswordConfirmHost />
           </AuthProvider>
           {/* In the root layout so toasts survive client navigation. */}
           <Toaster />

@@ -1,6 +1,6 @@
 import { request, type APIRequestContext } from '@playwright/test';
 
-import { authFile, type RoleValue } from './users';
+import { authFile, PASSWORD, type RoleValue } from './users';
 
 const API_URL = 'http://localhost:8201';
 // Sanctum treats a request as "stateful" (cookie session) when Origin/Referer
@@ -89,6 +89,66 @@ export class ApiClient {
     });
     if (!response.ok() && response.status() !== 404) {
       throw new Error(`DELETE /api/tools/${id} failed: ${response.status()}`);
+    }
+  }
+
+  /**
+   * Fortify's password confirmation (valid 15 minutes for this session). The owner's sensitive
+   * admin calls (policy, 2FA reset) answer 423 without it.
+   */
+  async confirmPassword(): Promise<void> {
+    const response = await this.context.post('/user/confirm-password', {
+      headers: await this.csrfHeaders(),
+      data: { password: PASSWORD },
+    });
+    if (response.status() !== 201) {
+      throw new Error(`POST /user/confirm-password failed: ${response.status()}`);
+    }
+  }
+
+  /** The current 2FA policy: `owner` (only the owner must have 2FA) or `all`. Owner only. */
+  async twoFactorPolicy(): Promise<'owner' | 'all'> {
+    const response = await this.context.get('/api/admin/settings');
+    if (!response.ok()) {
+      throw new Error(`GET /api/admin/settings failed: ${response.status()}`);
+    }
+    const body = (await response.json()) as { two_factor_policy: { value: 'owner' | 'all' } };
+    return body.two_factor_policy.value;
+  }
+
+  /** Sets the 2FA policy (after a password confirmation). Owner only. */
+  async setTwoFactorPolicy(policy: 'owner' | 'all'): Promise<void> {
+    await this.confirmPassword();
+    const response = await this.context.put('/api/admin/settings', {
+      headers: await this.csrfHeaders(),
+      data: { two_factor_policy: policy },
+    });
+    if (!response.ok()) {
+      throw new Error(`PUT /api/admin/settings failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
+  /**
+   * Clears the 2FA of a user (lost-phone reset). 422 means "that user has none": already clean.
+   * Owner only; it also ends all sessions of that user.
+   */
+  async resetTwoFactor(email: string): Promise<void> {
+    const list = await this.context.get('/api/users');
+    if (!list.ok()) {
+      throw new Error(`GET /api/users failed: ${list.status()}`);
+    }
+    const users = (await list.json()) as { id: number; email: string }[];
+    const user = users.find((item) => item.email === email);
+    if (!user) {
+      throw new Error(`User "${email}" not found. Did you run db:seed?`);
+    }
+
+    await this.confirmPassword();
+    const response = await this.context.post(`/api/admin/users/${user.id}/two-factor/reset`, {
+      headers: await this.csrfHeaders(),
+    });
+    if (!response.ok() && response.status() !== 422) {
+      throw new Error(`2FA reset of ${email} failed: ${response.status()} ${await response.text()}`);
     }
   }
 

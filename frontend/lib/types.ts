@@ -20,7 +20,20 @@ export type User = {
   name: string;
   email: string;
   role: RoleOption;
+  /** A confirmed 2FA exists (a started but unconfirmed setup does not count). */
+  two_factor_enabled: boolean;
+  /** The user must have 2FA (the owner always, everyone under the `all` policy). */
+  two_factor_required: boolean;
 };
+
+/** `POST /login`: `two_factor: true` means the password was right and a code is still needed. */
+export type LoginResponse = { two_factor: boolean };
+
+/** `GET /user/two-factor-qr-code` (Fortify). `svg` is a complete <svg> document. */
+export type TwoFactorQrCode = { svg: string; url: string };
+
+/** `GET /user/two-factor-secret-key` (Fortify): the base32 key for manual entry. */
+export type TwoFactorSecretKey = { secretKey: string };
 
 /** CategoryResource. `tools_count` is only present on GET /api/categories. */
 export type Category = {

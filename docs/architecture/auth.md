@@ -32,5 +32,19 @@ TOTP through Fortify (`Features::twoFactorAuthentication(['confirm' => true, 'co
 
 **Clock drift**: TOTP depends on the container clock. If valid codes fail after a laptop sleep, compare `docker compose exec backend date` with the host clock.
 
+## Two-factor authentication in the frontend (Day 4, Stage 3b)
+
+**Login** (`app/login/login-form.tsx`, `two-factor-challenge.tsx`). `POST /login` → `{"two_factor": true}` switches the same page to the challenge step: a code field (`autocomplete="one-time-code"`, `inputmode="numeric"`), „Използвай код за възстановяване“, „Назад към входа“. All second-step handling is the `METHODS` table in `two-factor-challenge.tsx`; a second method (email OTP, backlog) is one more entry. After either step the app reads `GET /api/user` and goes to `homeFor(user)`: `/dashboard`, or `/profile/security?setup=1` when the user must have 2FA and has none. „Вход“ stays disabled until the guest session probe (`GET /api/user`) has answered, so the CSRF token is always fetched after it (no 419 + retry; this was the "login CSRF order" backlog item).
+
+**Two global reactions, both in `lib/api.ts`, both registered by components with `configureApiHandlers` (the module stays React-free).** They react to the status and the body's `code`, never to message text (the 423 body is English):
+- `403` with `code: "two_factor_required"` → the auth provider refreshes the user and sends them to `/profile/security?setup=1`. The call throws `TwoFactorRequiredError`, which callers can ignore.
+- `423` (Fortify `password.confirm`) → `ui/password-confirm.tsx` opens one dialog (parallel 423s share one promise), sends `POST /user/confirm-password`, and the original request is retried **once**. Cancel → `PasswordConfirmationCancelledError` (nothing was sent). A second 423 is an ordinary error.
+
+**The route guard prevents refused requests.** `useRequireAuth` returns `status: "loading"` for a user who must set up 2FA, and redirects them. Pages fetch only when `status === "authenticated"`, so a locked-out user makes no request the API would answer with 403. The 403 handler is for the case where the state changed under an open page (the owner switched the policy to `all`). `/profile/security` opts out with `useRequireAuth({ allowTwoFactorSetup: true })`.
+
+**`/profile/security`.** Status; „Включи“ → QR (`<img src="data:image/svg+xml;base64,…">`, never inline SVG) and the key in a read-only field → code → 8 recovery codes shown once (copy, download `.txt`, „Записах ги“ unlocks „Готово“). „Нови кодове“ and „Изключи“ ask first (alertdialog, focus on „Отказ“); „Изключи“ is hidden with an explanation when 2FA is required. The recovery codes live only in this page's state and are dropped on „Готово“ and when the page is left. After a setup the user **had to do** („Готово“), they are taken on to `/dashboard`.
+
+**CORS.** The browser calls Fortify's routes cross-origin too, and they are outside `api/*`: `config/cors.php` lists `two-factor-challenge` and `user/*`. `Tests\Feature\Http\CorsTest` walks the Fortify routes and fails when one is not covered.
+
 ## Related decisions
 Why cookie auth instead of tokens, headless Fortify, and the CORS setup (single fixed origin, `max_age` 0): see [`docs/decisions.md`](../decisions.md). Original spec: [`docs/specs/day-1-auth-and-roles.md`](../specs/day-1-auth-and-roles.md).

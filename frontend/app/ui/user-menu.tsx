@@ -49,6 +49,9 @@ export default function UserMenu() {
           <DropdownMenuItem asChild>
             <Link href="/profile">Профил</Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/profile/security">Сигурност</Link>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <ThemeMenuItems />
           <DropdownMenuSeparator />

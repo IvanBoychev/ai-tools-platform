@@ -90,6 +90,19 @@ export default function ProfileView() {
         <RoleTag role={user.role.value}>{user.role.label}</RoleTag>
       </Tile>
 
+      <Tile className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-heading-01">Сигурност</h2>
+          <p className="text-body-compact text-text-secondary">
+            Двуфакторна защита:{" "}
+            {user.two_factor_enabled ? "включена" : "изключена"}
+          </p>
+        </div>
+        <Button variant="secondary" asChild>
+          <Link href="/profile/security">Настройки за сигурност</Link>
+        </Button>
+      </Tile>
+
       <section aria-labelledby="my-tools" className="flex flex-col gap-4">
         <h2 id="my-tools" className="text-heading-02 text-text-primary">
           Моите инструменти

@@ -20,19 +20,46 @@ export const USERS: TestUser[] = [
   { role: 'designer', email: 'nikoleta@designer.local', name: 'Николета Стоянова', label: 'Designer' },
 ];
 
+/**
+ * The account for the 2FA flow tests (enable, recovery-code login, disable, policy `all`).
+ * Not in USERS: it has no saved session and no 2FA at seed time, and the tests change both.
+ */
+export const TWOFA_USER: TestUser = {
+  role: 'qa',
+  email: 'twofa@qa.local',
+  name: 'Тодор Тестов',
+  label: 'QA',
+};
+
+/** The seeded owner: the only account with a confirmed 2FA at seed time. */
+export const OWNER: TestUser = USERS[0];
+
 // Same password for all seeded users; override only if the seeder ever changes.
 export const PASSWORD = process.env.E2E_PASSWORD ?? 'password';
 
 /**
  * Opens /login and waits until the guest session probe (GET /api/user → 401)
- * has finished. The probe starts a session and sets cookies; if the form is
- * submitted while it is still in flight, its Set-Cookie replaces the session
- * AFTER the CSRF token was fetched → 419 (the app retries and recovers, but the
- * console guard rightly reports it). A human cannot type that fast.
+ * has finished. Since Day 4 the app also keeps „Вход“ disabled until that probe
+ * is done, so the CSRF token is always fetched after it (no 419 + retry); the
+ * wait stays so a test never starts typing into a page that is still settling.
  */
 export async function gotoLogin(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
+}
+
+/**
+ * Opens /login and submits email + password (first step). For an account without 2FA the next
+ * thing is the dashboard (or the 2FA setup); for one with 2FA it is the challenge.
+ */
+export async function submitCredentials(
+  page: import('@playwright/test').Page,
+  email: string,
+): Promise<void> {
+  await gotoLogin(page);
+  await page.getByLabel('Имейл').fill(email);
+  await page.getByLabel('Парола').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Вход' }).click();
 }
 
 /** Where the logged-in browser state (cookies) of a role is stored. */

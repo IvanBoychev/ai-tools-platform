@@ -33,7 +33,17 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
-      testIgnore: /auth\.setup\.ts/,
+      testIgnore: [/auth\.setup\.ts/, /two-factor-policy\.spec\.ts/],
+    },
+    // Switches the 2FA policy to `all`, which locks every account without 2FA out of the API:
+    // nothing else may run at the same time, so it is its own project that runs LAST. It depends
+    // on `chromium`, so a failing run there never reaches the policy change. Its afterAll restores
+    // the policy; auth.setup.ts restores it too, should a run be killed halfway.
+    {
+      name: 'policy',
+      use: { ...devices['Desktop Chrome'] },
+      dependencies: ['chromium'],
+      testMatch: /two-factor-policy\.spec\.ts/,
     },
   ],
 });

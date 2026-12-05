@@ -51,7 +51,7 @@ docker compose exec backend php artisan tinker --execute 'App\Models\Tool::where
 
 ## Accessibility, role navigation, theme (Day 3 Stage 5)
 
-- `tests/a11y.spec.ts`: axe (`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A + AA) on login, dashboard, tools list, tool detail, new-tool form, profile, users, each in **light and dark**. Fails on `serious` and `critical`; the full violation list is attached to every report.
+- `tests/a11y.spec.ts`: axe (`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A + AA) on login, dashboard, tools list, tool detail, new-tool form, profile, profile/security, users, each in **light and dark**, plus the login **challenge step** (Day 4). Fails on `serious` and `critical`; the full violation list is attached to every report.
 - **Dark mode is emulated**, not clicked: `page.emulateMedia({ colorScheme })` before `goto`, while the app theme stays "System". Each scan first asserts `<html data-theme>` equals the scheme (`support/theme.ts`).
 - `tests/navigation.spec.ts`: owner sees „Потребители“; `frontend` does not and `/users` shows the 403 view; the theme choice persists after reload; short viewports (200 % zoom): at 375×480 the mobile sheet scrolls so „Тъмна“ and „Изход“ are reachable, and at 1280×300 the user menu scrolls to „Изход“. The sheet test logs in fresh as `designer` because „Изход“ ends the session on the server.
 
@@ -62,15 +62,27 @@ Every test imports `test` from `support/fixtures.ts`, not from `@playwright/test
 - **Global ignore list:** empty (`IGNORED` in `fixtures.ts`). Add a pattern only for dev-only noise that is not an app bug, with the reason next to it.
 - **Per test:** errors a test provokes on purpose are declared with `test.use({ expectedConsoleErrors: allowErrors(/status of 403.*\/api\/users:\d/) })`. Chromium logs every failed request as `Failed to load resource: … status of N`, so anchor on the status **and** the URL. Currently declared: guest session probe `GET /api/user` → 401 (`GUEST_SESSION_PROBE`), invalid login 422, `/users` as non-owner 403, opening a deleted tool 404.
 - A context created by hand (`browser.newContext`) is not covered automatically: use `guardContext(context, testInfo)` and `await guard.finish()`.
-- Log in with `gotoLogin(page)` (waits for the guest probe). Submitting the form while that request is in flight gives a stale CSRF token (419, recovered by the app's retry, but reported by the guard).
+- Log in with `gotoLogin(page)` / `submitCredentials(page, email)` (they wait for the guest probe). Since Day 4 the login form keeps „Вход“ disabled until that probe has answered, so the CSRF token is always fetched after it (no 419 + retry any more); the wait stays as a guard.
+
+## Two-factor authentication (Day 4, Stage 3b)
+
+The seeded owner has a confirmed 2FA with the fixed, public dev secret `AITOOLSDEVOWNER2` (`UserSeeder::OWNER_TOTP_SECRET`; override with `E2E_OWNER_TOTP_SECRET`). `docker compose exec backend php artisan db:seed --class=UserSeeder` puts every account back into its seed 2FA state (the owner on; nobody else).
+
+- **Owner login** (`tests/auth.setup.ts`): password → challenge → TOTP code from `support/totp.ts` (`otplib`). The setup also restores the policy to `owner` if a killed run left it on `all`.
+- **Replay protection.** Fortify remembers every accepted code and accepts it again only for a newer 30 s step. `freshTotp()` keeps the last step it handed out in `e2e/.auth/totp-state.json` (gitignored) and waits for the next step when asked twice inside one. So `npx playwright test --project=setup` run twice in a row works, the second run just takes up to ~30 s longer. The file is not a lock: there is one worker, and **only the owner login in `auth.setup.ts` may submit a valid owner code**. Every other test uses a code that is wrong for the previous, current and next step (`invalidTotp()`), and the axe scans of the challenge step stop at the visible challenge and never submit anything.
+- **Login budget per minute** (the limit is 5 per email + IP): the owner uses 1 (setup) + 1 (wrong-code test) + 2 (axe challenge scans, light and dark) = 4 per full run. A second full run needs a pause of about a minute (it is not needed for `--project=setup`: 1 owner login per run).
+- `tests/two-factor.spec.ts`: the lifecycle on `twofa@qa.local` in one test with steps (log in → „Сигурност“ from the user menu → „Включи“ → password dialog, wrong password first → QR `<img>` and key → wrong code, then the right one → 8 recovery codes, „Готово“ locked until „Записах ги“ → log out → log in **with a recovery code** → „Изключи“ → password dialog again). The account never logs in with a TOTP code, so it cannot disturb the owner's replay protection. `beforeAll`/`afterAll` reset it through the owner API. Also: the owner's wrong code, and the owner's security page (on, no „Изключи“, explanation).
+- `tests/two-factor-policy.spec.ts` runs in its **own project `policy`, last** (`dependencies: ['chromium']`): while the policy is `all`, every account without 2FA is locked out, so nothing else may run then. Its `afterAll` sets the policy back to `owner` and resets `twofa@qa.local`. Tests: a user already on a page when the policy changes is sent to `/profile/security?setup=1` by the first refused request (403 handler); opening a page as a locked-out user redirects **without a single refused request** (no declared errors); logging in as `twofa` lands on the setup, and after „Готово“ goes on to the dashboard.
+- Declared console errors (per test, never global): the password-confirmation 423 on `…/user/two-factor-authentication` (a fresh session has not confirmed its password: this is the app's trigger for the password dialog), 422 on `…/user/confirm-password` and `…/user/confirmed-two-factor-authentication` (typed wrong on purpose), 422 on `…/two-factor-challenge`, 403 under `/api/` in the policy test.
+- **Clock drift:** TOTP depends on the container clock. After a laptop sleep WSL2 can drift; if valid codes fail, compare `docker compose exec backend date -u` with the host clock.
 
 ## Screenshots (not part of `npm test`)
 
 ```powershell
-npm run screenshots     # 28 PNG in e2e/screenshots/ (gitignored)
+npm run screenshots     # 32 PNG in e2e/screenshots/ (gitignored)
 ```
 
-7 pages × 375 / 1280 px × light / dark, named `{page}-{width}-{theme}.png`.
+8 pages × 375 / 1280 px × light / dark, named `{page}-{width}-{theme}.png`.
 
 ## Manual checklist (not automatable)
 

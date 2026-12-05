@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 
-import { api, UnauthenticatedError } from "@/lib/api";
+import { api, configureApiHandlers, UnauthenticatedError } from "@/lib/api";
+import { TWO_FACTOR_SETUP_URL } from "@/lib/two-factor";
 import type { User } from "@/lib/types";
 
 type AuthStatus = "loading" | "authenticated" | "guest";
@@ -18,8 +19,11 @@ type AuthStatus = "loading" | "authenticated" | "guest";
 type AuthContextValue = {
   status: AuthStatus;
   user: User | null;
-  /** Re-reads the current user from the backend (call after a successful login). */
-  refresh: () => Promise<void>;
+  /**
+   * Re-reads the current user from the backend (call after a successful login or a change of
+   * the 2FA state) and returns it, or null when nobody is logged in.
+   */
+  refresh: () => Promise<User | null>;
   /** Ends the session on the backend and sends the visitor to /login. */
   logout: () => Promise<void>;
 };
@@ -59,8 +63,21 @@ export default function AuthProvider({
   }, []);
 
   const refresh = useCallback(async () => {
-    applyUser(await fetchCurrentUser());
+    const current = await fetchCurrentUser();
+    applyUser(current);
+    return current;
   }, [applyUser]);
+
+  // Global reaction to 403 `two_factor_required` (any request, any page): learn the new 2FA state
+  // and send the user to the setup. The route guard does the same before a request is made.
+  useEffect(() => {
+    return configureApiHandlers({
+      onTwoFactorRequired: () => {
+        void refresh();
+        router.replace(TWO_FACTOR_SETUP_URL);
+      },
+    });
+  }, [refresh, router]);
 
   const logout = useCallback(async () => {
     await api.post("/logout");

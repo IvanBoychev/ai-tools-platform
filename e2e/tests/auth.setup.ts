@@ -1,5 +1,7 @@
 import { allowErrors, expect, GUEST_SESSION_PROBE, test as setup } from '../support/fixtures';
 
+import { ApiClient } from '../support/api';
+import { freshTotp, OWNER_TOTP_SECRET } from '../support/totp';
 import { authFile, gotoLogin, PASSWORD, USERS } from '../support/users';
 
 // Logs in once per role through the real UI and saves the cookies, so the
@@ -15,9 +17,32 @@ for (const user of USERS) {
     await page.getByLabel('Парола').fill(PASSWORD);
     await page.getByRole('button', { name: 'Вход' }).click();
 
+    if (user.role === 'owner') {
+      // The owner always has 2FA: the password step is followed by the code step. This is the
+      // ONLY place that submits a valid owner code (see support/totp.ts: replay protection).
+      await expect(page.getByRole('heading', { name: 'Двуфакторна проверка' })).toBeVisible();
+      const code = await freshTotp('owner', OWNER_TOTP_SECRET);
+      await page.getByLabel('Код за удостоверяване').fill(code);
+      await page.getByRole('button', { name: 'Потвърди' }).click();
+    }
+
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(`Здравей, ${user.name}!`);
 
     await page.context().storageState({ path: authFile(user.role) });
+
+    if (user.role === 'owner') {
+      // A killed earlier run (or a manual try) can leave the policy on `all`: then every role that
+      // logs in below would be sent to the 2FA setup instead of the dashboard. The owner is the
+      // first user, so this runs before any of them.
+      const api = await ApiClient.as('owner');
+      try {
+        if ((await api.twoFactorPolicy()) !== 'owner') {
+          await api.setTwoFactorPolicy('owner');
+        }
+      } finally {
+        await api.dispose();
+      }
+    }
   });
 }

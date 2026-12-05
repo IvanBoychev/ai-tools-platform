@@ -20,6 +20,7 @@ export const PAGES: PageSpec[] = [
   { key: 'tool-detail', path: (id) => `/tools/${id}`, heading: (name) => name },
   { key: 'tool-new', path: () => '/tools/new', heading: () => 'Нов инструмент' },
   { key: 'profile', path: () => '/profile', heading: () => 'Профил' },
+  { key: 'security', path: () => '/profile/security', heading: () => 'Сигурност' },
   { key: 'users', path: () => '/users', heading: () => 'Потребители' },
 ];
 
