@@ -16,6 +16,9 @@ final class CacheKeys
     /** Tool counts per status (`GET /api/admin/stats`, owner only). */
     public const TOOL_STATUS_COUNTS = 'tools:status-counts';
 
+    /** The 2FA policy as a plain string (`owner` | `all`), read on every authenticated request. */
+    public const SETTING_TWO_FACTOR_POLICY = 'settings:two_factor_policy';
+
     /** One hour: a safety net, the keys are also forgotten explicitly on every change. */
     public const TTL_SECONDS = 3600;
 

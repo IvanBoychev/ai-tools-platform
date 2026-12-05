@@ -1,0 +1,5 @@
+{
+    "The provided two factor authentication code was invalid.": "Невалиден код за двуфакторна защита.",
+    "The provided two factor recovery code was invalid.": "Невалиден код за възстановяване.",
+    "The provided password was incorrect.": "Паролата е грешна."
+}

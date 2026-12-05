@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Middleware\EnsureTwoFactorWhenRequired;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 
@@ -20,8 +22,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // `role:owner` guards `/api/admin/*`. It must run before route model binding: otherwise a
         // non-owner calling `/api/admin/tools/{id}/approve` gets 404 for a hidden or missing tool
         // and 403 for a visible one, which tells them whether the tool exists.
-        $middleware->alias(['role' => EnsureUserHasRole::class]);
+        // `two-factor.required` has the same rule for the same reason: a user who is locked out until
+        // they set up 2FA must get the same 403 for every id, not a 404 for a missing one.
+        $middleware->alias([
+            'role' => EnsureUserHasRole::class,
+            'two-factor.required' => EnsureTwoFactorWhenRequired::class,
+        ]);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureUserHasRole::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureTwoFactorWhenRequired::class);
 
         // Login lives in the Next.js frontend, so there is no `login` route to redirect to.
         // Returning null for API requests makes the exception handler answer with a JSON 401.
@@ -30,7 +38,23 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
-        );
+        $wantsJson = fn (Request $request): bool => $request->is('api/*') || $request->expectsJson();
+
+        $exceptions->shouldRenderJsonWhen($wantsJson);
+
+        // Every rate limit (login, 2FA challenge, password confirmation, admin) answers in Bulgarian,
+        // with the `Retry-After` and `X-RateLimit-*` headers the limiter set.
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) use ($wantsJson) {
+            if (! $wantsJson($request)) {
+                return null;
+            }
+
+            $seconds = $e->getHeaders()['Retry-After'] ?? null;
+
+            return response()->json([
+                'message' => $seconds === null
+                    ? 'Твърде много опити. Опитайте отново по-късно.'
+                    : "Твърде много опити. Опитайте отново след {$seconds} сек.",
+            ], 429, $e->getHeaders());
+        });
     })->create();

@@ -45,6 +45,14 @@ class EnsureUserHasRoleTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_the_403_has_a_bulgarian_message_like_the_other_error_responses(): void
+    {
+        $this->actingAs(User::factory()->withRole(Role::Qa)->create())
+            ->getJson('/api/_role-probe/owner')
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Нямате достъп до тази част от приложението.'); // not exact: debug mode adds trace keys
+    }
+
     public function test_a_guest_gets_401(): void
     {
         $this->getJson('/api/_role-probe/owner')->assertUnauthorized();

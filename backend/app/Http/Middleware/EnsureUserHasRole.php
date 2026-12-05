@@ -25,7 +25,11 @@ class EnsureUserHasRole
 
         $user = $request->user() ?? throw new AuthenticationException;
 
-        abort_unless(in_array($user->role, $allowed, true), Response::HTTP_FORBIDDEN);
+        abort_unless(
+            in_array($user->role, $allowed, true),
+            Response::HTTP_FORBIDDEN,
+            'Нямате достъп до тази част от приложението.',
+        );
 
         return $next($request);
     }

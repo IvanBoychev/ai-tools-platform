@@ -29,6 +29,12 @@ class CacheInvalidator
         $this->forgetAfterCommit(CacheKeys::CATEGORIES_WITH_COUNTS);
     }
 
+    /** The 2FA policy setting changed. */
+    public function forgetSettingCaches(): void
+    {
+        $this->forgetAfterCommit(CacheKeys::SETTING_TWO_FACTOR_POLICY);
+    }
+
     private function forgetAfterCommit(string ...$keys): void
     {
         DB::afterCommit(function () use ($keys): void {

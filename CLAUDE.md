@@ -3,7 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
-**Day 4 in progress:** security, 2FA, administration (`docs/specs/day-4-security.md`); Stage 0 (git rules, agents, CI) and Stage 1 (tool approval status, visibility, audit log) and Stage 2 (admin API under `/api/admin`, `role` middleware, Redis cache) implemented.
+**Day 4 in progress:** security, 2FA, administration (`docs/specs/day-4-security.md`); Stage 0 (git rules, agents, CI) and Stage 1 (tool approval status, visibility, audit log) and Stage 2 (admin API under `/api/admin`, `role` middleware, Redis cache) and Stage 3a (2FA backend: TOTP, policy, `two-factor.required`, settings and 2FA reset endpoints, auth audit) implemented; the 2FA UI comes in Stage 3b, so until then the seeded owner cannot log in through the frontend.
 **Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) and Stage 4b (tool detail, delete alertdialog, form, category dialog, toasts) and Stage 5 (axe a11y scans in light/dark, role-nav + theme e2e, console-error guard, screenshots project) implemented.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
@@ -74,7 +74,7 @@ npx playwright test                                                             
 - After pushing a stage, tick that stage in the PR checklist with `gh pr edit` (edit the PR body; tick any earlier stage that is still unticked).
 
 ## Roles and test users
-One role per user: `role` column cast to enum `App\Enums\Role`; not mass-assignable. Seeded by `UserSeeder` (idempotent, refuses production). Password for all: `password` (**local only**).
+One role per user: `role` column cast to enum `App\Enums\Role`; not mass-assignable. Seeded by `UserSeeder` (idempotent, runs only in `local`/`testing`). Password for all: `password` (**local only**). The owner has a confirmed 2FA with the fixed dev secret `AITOOLSDEVOWNER2` (`UserSeeder::OWNER_TOTP_SECRET`, public like the passwords; add it to an authenticator app or compute codes with `otplib`); nobody else has 2FA at seed time.
 
 | Name | Role | Email |
 |---|---|---|
@@ -84,9 +84,10 @@ One role per user: `role` column cast to enum `App\Enums\Role`; not mass-assigna
 | Мария Димитрова | pm | maria@pm.local |
 | Георги Николов | qa | georgi@qa.local |
 | Николета Стоянова | designer | nikoleta@designer.local |
+| Тодор Тестов | qa | twofa@qa.local (for the 2FA flow tests) |
 
 ## Auth
-Sanctum SPA cookie session (HttpOnly, nothing in localStorage) + headless Fortify (`POST /login`, `POST /logout`); CSRF via `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header, 419 retried once. Frontend guards are UX only; the backend is the security boundary; no `proxy.ts` on purpose. Details: `docs/architecture/auth.md`.
+Sanctum SPA cookie session (HttpOnly, nothing in localStorage) + headless Fortify (`POST /login`, `POST /logout`, TOTP 2FA routes since Day 4 Stage 3a); CSRF via `XSRF-TOKEN` cookie → `X-XSRF-TOKEN` header, 419 retried once. Frontend guards are UX only; the backend is the security boundary; no `proxy.ts` on purpose. Details and the 2FA flow, policy and break-glass command: `docs/architecture/auth.md`.
 
 ## Laravel Boost
 MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be running). Run Boost commands only through the container. Don't edit inside `<laravel-boost-guidelines>` in `backend/CLAUDE.md`. If `boost:update` recreates `backend/.mcp.json`, delete it. Details: `docs/setup/laravel-boost.md`.
@@ -126,4 +127,5 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Approval and visibility (Day 4 Stage 1, `docs/decisions.md`): `tools.status` = `ToolStatus` enum (DB default `pending`, never fillable). Non-owner create → `pending`, owner create → `approved`; only a **real change** by a non-owner sends a tool back to `pending` (an untouched save does nothing). Every tool read path goes through `Tool::visibleTo($user)` (owner sees all, others approved + own); `{tool}` is bound in `AppServiceProvider` (not in routes) so a hidden tool is the same 404 as a missing one. Category counts = approved only; `/api/tags` = tags of visible tools. `status`/`rejection_reason`/`reviewed_at` appear in resources for the author and the owner only (`ToolPolicy::viewReview`).
 - Audit log (Day 4 Stage 1): `App\Services\AuditLogger` called inside the write transaction; table `audit_logs` is append-only at the Eloquent level only (`AuditLog` throws on update/delete; the query builder bypasses it). Log field names and statuses, never values or secrets. Accepted risks (hidden tool names are unique, screenshots of hidden tools reachable by their random URL) are in `docs/decisions.md`.
 - Admin API and cache (Day 4 Stage 2, `docs/decisions.md`): `/api/admin/*` = `auth:sanctum` + `role:owner` (`EnsureUserHasRole`, runs before route binding so a non-owner gets 403 for every id) + policies per object. Redis keys `categories:with-counts` and `tools:status-counts` (`App\Support\CacheKeys`, plain arrays only, TTL 1 h) are forgotten by `CacheInvalidator` after commit inside every tool/category write; a new write path must call it. Seeders call it too.
+- 2FA (Day 4 Stage 3a, `docs/decisions.md`, `docs/architecture/auth.md`): TOTP via Fortify with `confirm` + `confirmPassword`. Policy `two_factor_policy` (`owner` | `all`, table `settings`, cache `settings:two_factor_policy`; the owner role always needs 2FA). Middleware `two-factor.required` = every authenticated API route **except `GET /api/user`** (allowlist by placement, enforced by route-table tests; it is also in the middleware priority list before `SubstituteBindings`). A new authenticated API route must be inside that group. `UserFactory::withRole(Role::Owner)` gives the owner a confirmed 2FA (`withoutTwoFactor()` after it for lock-out tests). Fortify's enable/disable/confirm-password actions are replaced in `FortifyServiceProvider` (no disabling or `force`-swapping a required 2FA; 5 wrong passwords/min). Break-glass: `php artisan user:reset-two-factor {email}`.
 - CI (Day 4): GitHub Actions `backend` (MySQL 8.4 + Redis 8, `php artisan test`, `pint --test`) and `frontend` (lint, typecheck, build); local tests stay on SQLite; e2e not in CI.
