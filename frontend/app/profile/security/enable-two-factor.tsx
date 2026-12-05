@@ -97,15 +97,25 @@ export default function EnableTwoFactor({
       </div>
 
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        {/* The white background is part of the image: a QR code must stay dark on light in both themes. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={`data:image/svg+xml;base64,${toBase64(svg)}`}
-          alt="QR код за приложението за удостоверяване"
-          width={192}
-          height={192}
-          className="size-48 shrink-0"
-        />
+        {/*
+          Fortify's SVG has NO quiet zone: its dark modules reach the edge, so on a dark page they
+          merge with the background and a scanner cannot find the code. The white frame supplies
+          the quiet zone (the image is ~4.7 px per module; 24 px = 5 modules, the spec asks for 4)
+          in both themes. The image is a fixed 192 px that CSS cannot shrink.
+        */}
+        <div
+          data-testid="qr-frame"
+          className="w-fit shrink-0 bg-qr-background p-6"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`data:image/svg+xml;base64,${toBase64(svg)}`}
+            alt="QR код за приложението за удостоверяване"
+            width={192}
+            height={192}
+            className="block size-48 max-w-none min-w-48 shrink-0"
+          />
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <Field
             label="Ключ за ръчно въвеждане"

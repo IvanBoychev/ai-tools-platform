@@ -8,6 +8,7 @@ import {
   WRONG_PASSWORD,
   WRONG_SETUP_CODE,
 } from '../support/two-factor-ui';
+import { emulateScheme, expectTheme } from '../support/theme';
 import { authFile, OWNER, PASSWORD, submitCredentials, TWOFA_USER } from '../support/users';
 
 const GUEST = { cookies: [], origins: [] };
@@ -101,6 +102,55 @@ test.describe('2FA lifecycle (twofa@qa.local)', () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Fortify's QR SVG has no quiet zone, so on a dark page the dark modules merge with the
+// background and an authenticator app cannot scan it. The frame must be white with padding of at
+// least 4 modules (~4.7 px each) in BOTH themes, and the image a fixed 192 px.
+// ---------------------------------------------------------------------------------------------
+for (const scheme of ['light', 'dark'] as const) {
+  test.describe(`QR code is scannable (${scheme})`, () => {
+    test.use({
+      storageState: GUEST,
+      expectedConsoleErrors: allowErrors(GUEST_SESSION_PROBE, PASSWORD_REQUIRED),
+    });
+
+    test.beforeAll(resetTwoFaUser);
+    test.afterAll(resetTwoFaUser);
+
+    test('white frame with a quiet zone, fixed size', async ({ page }) => {
+      test.setTimeout(120_000);
+      await emulateScheme(page, scheme);
+      await submitCredentials(page, TWOFA_USER.email);
+      await expect(page).toHaveURL(/\/dashboard$/);
+      await page.goto('/profile/security');
+      await expectTheme(page, scheme);
+
+      await page.getByRole('button', { name: 'Включи', exact: true }).click();
+      await confirmPasswordInDialog(page);
+
+      const qr = page.getByRole('img', { name: 'QR код за приложението за удостоверяване' });
+      await expect(qr).toBeVisible();
+
+      const frame = await page.getByTestId('qr-frame').evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          background: style.backgroundColor,
+          padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat),
+        };
+      });
+      expect(frame.background).toBe('rgb(255, 255, 255)');
+      // 4 modules of the 192 px / 41 modules image = ~18.7 px.
+      for (const side of frame.padding) {
+        expect(side).toBeGreaterThanOrEqual(19);
+      }
+
+      const box = await qr.boundingBox();
+      expect(box?.width).toBe(192);
+      expect(box?.height).toBe(192);
+    });
+  });
+}
 
 // ---------------------------------------------------------------------------------------------
 // The owner's challenge. The seeded owner has a fixed secret; ONLY auth.setup.ts may submit a
