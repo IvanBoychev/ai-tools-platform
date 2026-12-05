@@ -3,6 +3,7 @@
 Internal platform where teams share AI tools: add, categorize, recommend by role, discover. Roles: owner, backend, frontend, pm, qa, designer. Learning project (AI Vibecoding Academy), built day by day from scratch (no starter kit).
 
 ## Status
+**Day 4 in progress:** security, 2FA, administration (`docs/specs/day-4-security.md`); Stage 0 (git rules, agents, CI) implemented.
 **Day 1 done:** environment, auth, roles, dashboard (`docs/specs/day-1-auth-and-roles.md`). **Day 2 done:** AI tools (`docs/specs/day-2-ai-tools.md`). **Day 3 in progress:** UI/UX (`docs/specs/day-3-ui.md`); Stage 0 (Playwright smoke tests in `e2e/`) and Stage 1 (tokens, theming, IBM Plex Sans, shadcn, base components in `frontend/components/ui/`) and Stage 2 (app shell: top bar, role-based nav from `frontend/lib/navigation.ts`, user menu with theme choice, mobile sheet, skip link) and Stage 3 (`GET /api/users` owner-only, `GET /api/tools?mine=1`, `/profile` and `/users` pages) and Stage 4a (dashboard, tools list tiles/filters/pagination, status views, login) and Stage 4b (tool detail, delete alertdialog, form, category dialog, toasts) and Stage 5 (axe a11y scans in light/dark, role-nav + theme e2e, console-error guard, screenshots project) implemented.
 Sections marked *(planned)* do NOT exist in code yet; check files before relying on them. Update this file when something planned becomes real. Long explanations go to `docs/`; this file keeps a one-liner + link.
 
@@ -20,6 +21,8 @@ frontend/components/     theme-provider.tsx (next-themes), ui/ (Button, field, T
 docker/                  php/Dockerfile, php/entrypoint.sh, nginx/default.conf
 docs/                    setup/, specs/, architecture/, decisions.md
 e2e/                     Playwright smoke tests, run on the Windows host (see README.md there); axe scans, console-error guard (support/fixtures.ts), `npm run screenshots`
+.github/                 workflows/ci.yml (jobs `backend`, `frontend`), dependabot.yml, pull_request_template.md
+.claude/agents/          security-reviewer (Opus, read-only), test-runner (Haiku)
 .mcp.json                MCP servers (Laravel Boost via the backend container)
 .env.example             Compose variables (copy to .env)
 ```
@@ -62,6 +65,12 @@ npx playwright test                                                             
 - **English** everywhere (chat, code, comments, docs, names, commits). **Exception: user-facing UI text is Bulgarian.**
 - `cacheComponents: true` (`next.config.ts`): visited pages are hidden, not unmounted, so client state survives navigation. Reset transient state explicitly (see `form.reset()` in `login-form.tsx`).
 - When unsure about a version or API, check the official docs instead of guessing.
+
+## Git (from Day 4)
+- Never commit or push to `main`; work on the day's branch (`feat/day-4-security-admin`). `main` is protected: PR + green CI (`backend`, `frontend`), merge commit.
+- Run `git status` and `git diff --stat` before every commit; never stage `.env*`, `e2e/.auth`, screenshots, `storage/`.
+- No force push, no rewriting pushed commits, no blind `git add -A`.
+- One commit per stage, Conventional Commits, push after each stage.
 
 ## Roles and test users
 One role per user: `role` column cast to enum `App\Enums\Role`; not mass-assignable. Seeded by `UserSeeder` (idempotent, refuses production). Password for all: `password` (**local only**).
@@ -112,4 +121,5 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Users (Day 3 Stage 3): `GET /api/users` is owner-only (`UserPolicy::viewAny` via route `->can()`); the `/users` page always asks the API and shows the 403 view from its answer (no client role check). `GET /api/tools?mine=1` = own tools, validated `boolean` (only `1`/`0`), AND with the other filters.
 - Product name (Day 3 Stage 4a): „AI инструменти“ everywhere in the UI (top bar, titles, login); the tools list h1 is „Инструменти“ (same as its nav item). Tool tiles have no image. The Day 1 `role-actions.ts` dashboard buttons are gone (primary button, section links and nav replace them).
 - E2E guard (Day 3 Stage 5): e2e tests import `test` from `e2e/support/fixtures.ts`; any console error or page error fails the test. Expected errors are declared per test with `allowErrors(...)` (status + URL), never globally; details in `docs/decisions.md`.
-- No subagents yet; consider read-only review agents (e.g. security-reviewer) from Day 3.
+- Agents (Day 4, D12 in the spec): `security-reviewer` (read-only, Opus) after auth/admin stages and on the full PR; `test-runner` (Haiku) for test runs. Sequential only (one Docker stack, one DB); the main session fixes findings.
+- CI (Day 4): GitHub Actions `backend` (MySQL 8.4 + Redis 8, `php artisan test`, `pint --test`) and `frontend` (lint, typecheck, build); local tests stay on SQLite; e2e not in CI.
