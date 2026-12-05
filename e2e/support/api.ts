@@ -112,6 +112,22 @@ export class ApiClient {
     return response.status();
   }
 
+  /** Approves a pending tool as the owner, with the `updated_at` the owner "saw" (the 409 rule). */
+  async approveTool(id: number): Promise<void> {
+    const tool = await this.context.get(`/api/tools/${id}`);
+    if (!tool.ok()) {
+      throw new Error(`GET /api/tools/${id} failed: ${tool.status()}`);
+    }
+    const { updated_at } = (await tool.json()) as { updated_at: string };
+    const response = await this.context.post(`/api/admin/tools/${id}/approve`, {
+      headers: await this.csrfHeaders(),
+      data: { updated_at },
+    });
+    if (!response.ok()) {
+      throw new Error(`Approve of tool ${id} failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
   /** Deletes a tool. 404 is fine: it is already gone. */
   async deleteTool(id: number): Promise<void> {
     const response = await this.context.delete(`/api/tools/${id}`, {
