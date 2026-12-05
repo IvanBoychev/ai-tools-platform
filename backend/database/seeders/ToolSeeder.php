@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\Role;
+use App\Enums\ToolStatus;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Tool;
@@ -14,11 +15,17 @@ use RuntimeException;
 
 class ToolSeeder extends Seeder
 {
+    private const OWNER_EMAIL = 'ivan@admin.local';
+
     /**
      * Create (or update) a set of well-known AI tools. Safe to run repeatedly.
      *
      * Needs CategorySeeder to have run. Creators are the seeded users from UserSeeder;
      * a tool whose user does not exist simply gets no creator.
+     *
+     * Most tools are approved; a few are pending or rejected (from different roles) so the
+     * approval queue and the visibility rules have something to show. Reviewed tools are
+     * reviewed by the seeded owner, when that user exists.
      */
     public function run(): void
     {
@@ -40,6 +47,7 @@ class ToolSeeder extends Seeder
                     'examples' => $data['examples'],
                 ]);
                 $tool->creator()->associate($creators[$data['creator']] ?? null);
+                $this->applyStatus($tool, $data['status'] ?? ToolStatus::Approved, $data['rejection_reason'] ?? null, $creators[self::OWNER_EMAIL] ?? null);
                 $tool->save();
 
                 $tool->categories()->sync(array_map(
@@ -64,6 +72,31 @@ class ToolSeeder extends Seeder
     }
 
     /**
+     * Set the review fields (they are not mass-assignable). `reviewed_at` stays as it was
+     * when the status does not change, so running the seeder again changes nothing.
+     */
+    private function applyStatus(Tool $tool, ToolStatus $status, ?string $rejectionReason, ?int $ownerId): void
+    {
+        $statusChanged = $tool->status !== $status;
+
+        $tool->status = $status;
+        $tool->rejection_reason = $status === ToolStatus::Rejected ? $rejectionReason : null;
+
+        if ($status === ToolStatus::Pending) {
+            $tool->reviewed_by = null;
+            $tool->reviewed_at = null;
+
+            return;
+        }
+
+        $tool->reviewed_by = $ownerId;
+
+        if ($statusChanged || $tool->reviewed_at === null) {
+            $tool->reviewed_at = now();
+        }
+    }
+
+    /**
      * @return list<array{
      *     name: string,
      *     url: string,
@@ -75,6 +108,8 @@ class ToolSeeder extends Seeder
      *     categories: list<string>,
      *     roles: list<Role>,
      *     tags: list<string>,
+     *     status?: ToolStatus,
+     *     rejection_reason?: string,
      * }>
      */
     private function tools(): array
@@ -175,6 +210,75 @@ class ToolSeeder extends Seeder
                 'categories' => [CategorySeeder::TESTING_AND_QA],
                 'roles' => [Role::Qa, Role::Frontend],
                 'tags' => ['testing', 'automation', 'e2e'],
+            ],
+            // Waiting for the owner's review.
+            [
+                'name' => 'Perplexity',
+                'url' => 'https://www.perplexity.ai',
+                'documentation_url' => 'https://docs.perplexity.ai',
+                'description' => 'AI търсачка, която отговаря на въпроси с посочени източници, подходяща за бързо проучване.',
+                'usage' => "1. Отворете perplexity.ai и задайте въпроса си като изречение.\n2. Проверете посочените източници, преди да разчитате на отговора.\n3. Уточнявайте с допълнителни въпроси в същата сесия.",
+                'examples' => "- „Какви са разликите между Sanctum и Passport?“.\n- Проучване на конкурентни продукти за нова функция.",
+                'creator' => 'maria@pm.local',
+                'categories' => [CategorySeeder::DATA_AND_ANALYTICS, CategorySeeder::CHAT_AND_WRITING],
+                'roles' => [Role::Pm, Role::Owner, Role::Designer],
+                'tags' => ['search', 'research', 'llm'],
+                'status' => ToolStatus::Pending,
+            ],
+            [
+                'name' => 'v0',
+                'url' => 'https://v0.dev',
+                'documentation_url' => 'https://v0.dev/docs',
+                'description' => 'Генератор на React интерфейси от текстово описание, подходящ за бързи първи варианти на екрани.',
+                'usage' => "1. Опишете екрана или компонента, който искате.\n2. Прегледайте генерирания код и визуалния резултат.\n3. Копирайте кода в проекта и го приведете към нашите дизайн токени.",
+                'examples' => "- „Таблица с филтри и странициране в тъмна тема“.\n- Първи вариант на форма за вход.",
+                'creator' => 'elena@frontend.local',
+                'categories' => [CategorySeeder::CODE_ASSISTANTS, CategorySeeder::DESIGN_AND_IMAGES],
+                'roles' => [Role::Frontend, Role::Designer],
+                'tags' => ['ui', 'code-generation', 'prototyping'],
+                'status' => ToolStatus::Pending,
+            ],
+            [
+                'name' => 'Postbot',
+                'url' => 'https://www.postman.com/product/postbot/',
+                'documentation_url' => null,
+                'description' => 'AI помощник в Postman за писане на тестове към API заявки и обяснение на отговорите.',
+                'usage' => "1. Отворете заявка в Postman и извикайте Postbot.\n2. Поискайте тестове за статус кода и структурата на отговора.\n3. Прегледайте генерираните проверки и ги добавете към колекцията.",
+                'examples' => '- „Добави тестове за отговора на GET /api/tools“.',
+                'creator' => 'georgi@qa.local',
+                'categories' => [CategorySeeder::TESTING_AND_QA],
+                'roles' => [Role::Qa, Role::Backend],
+                'tags' => ['api', 'testing', 'automation'],
+                'status' => ToolStatus::Pending,
+            ],
+            // Rejected, with a reason the author sees.
+            [
+                'name' => 'Tabnine',
+                'url' => 'https://www.tabnine.com',
+                'documentation_url' => 'https://docs.tabnine.com',
+                'description' => 'Помощник за допълване на код в редактора, който може да работи и локално.',
+                'usage' => "1. Инсталирайте разширението за редактора си.\n2. Влезте в профила си.\n3. Приемайте предложенията с `Tab`.",
+                'examples' => null,
+                'creator' => 'petar@backend.local',
+                'categories' => [CategorySeeder::CODE_ASSISTANTS],
+                'roles' => [Role::Backend, Role::Frontend],
+                'tags' => ['code-completion', 'ide'],
+                'status' => ToolStatus::Rejected,
+                'rejection_reason' => 'Вече имаме GitHub Copilot и Cursor за допълване на код. Добавете сравнение, ако смятате, че Tabnine дава нещо различно.',
+            ],
+            [
+                'name' => 'Uizard',
+                'url' => 'https://uizard.io',
+                'documentation_url' => null,
+                'description' => 'Инструмент за превръщане на скици и текстови описания в прототипи на екрани.',
+                'usage' => "1. Качете скица или опишете екрана.\n2. Редактирайте генерирания прототип.\n3. Споделете връзка за преглед с екипа.",
+                'examples' => null,
+                'creator' => 'nikoleta@designer.local',
+                'categories' => [CategorySeeder::DESIGN_AND_IMAGES],
+                'roles' => [Role::Designer, Role::Pm],
+                'tags' => ['design', 'prototyping'],
+                'status' => ToolStatus::Rejected,
+                'rejection_reason' => 'Описанието не обяснява как се ползва в нашия процес. Допълнете „Как се използва“ с конкретни стъпки.',
             ],
         ];
     }

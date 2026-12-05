@@ -45,6 +45,9 @@ export type ToolImage = {
   size: number;
 };
 
+/** Review state of a tool (`App\Enums\ToolStatus`). */
+export type ToolStatusValue = "pending" | "approved" | "rejected";
+
 /** ToolListResource: a card in GET /api/tools. */
 export type ToolListItem = {
   id: number;
@@ -55,6 +58,13 @@ export type ToolListItem = {
   categories: Category[];
   roles: RoleOption[];
   created_at: string;
+  /**
+   * Review details: only present for the tool's author and the owner (the keys are missing
+   * for everyone else). The UI for them comes in Day 4 Stage 4.
+   */
+  status?: { value: ToolStatusValue; label: string };
+  rejection_reason?: string | null;
+  reviewed_at?: string | null;
 };
 
 /** ToolResource: GET /api/tools/{id} and write responses. */

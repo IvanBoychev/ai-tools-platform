@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Database\Seeders;
 
+use App\Enums\ToolStatus;
 use App\Models\Tool;
+use App\Models\User;
 use Database\Seeders\CategorySeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ToolSeeder;
@@ -31,6 +33,11 @@ class ToolSeederTest extends TestCase
             'Midjourney' => ['Midjourney'],
             'Notion AI' => ['Notion AI'],
             'Testim' => ['Testim'],
+            'Perplexity' => ['Perplexity'],
+            'v0' => ['v0'],
+            'Postbot' => ['Postbot'],
+            'Tabnine' => ['Tabnine'],
+            'Uizard' => ['Uizard'],
         ];
     }
 
@@ -53,7 +60,7 @@ class ToolSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertDatabaseCount('tools', 8);
+        $this->assertDatabaseCount('tools', 13);
         foreach (Tool::all() as $tool) {
             $this->assertStringStartsWith('https://', $tool->url);
             $this->assertTrue($tool->documentation_url === null || str_starts_with($tool->documentation_url, 'https://'));
@@ -70,8 +77,48 @@ class ToolSeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame($before, $this->rowCounts());
-        $this->assertSame(8, $before['tools']);
+        $this->assertSame(13, $before['tools']);
         $this->assertSame(6, $before['categories']);
+    }
+
+    public function test_seeds_approved_pending_and_rejected_tools_from_different_roles(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertSame(
+            ['approved' => 8, 'pending' => 3, 'rejected' => 2],
+            Tool::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total)->all(),
+        );
+        $pending = Tool::where('status', ToolStatus::Pending)->with('creator')->get();
+        $this->assertCount(3, $pending->pluck('creator.role')->unique());
+        $owner = User::where('email', 'ivan@admin.local')->firstOrFail();
+        foreach (Tool::where('status', '!=', ToolStatus::Pending)->get() as $reviewed) {
+            $this->assertSame($owner->id, $reviewed->reviewed_by);
+            $this->assertNotNull($reviewed->reviewed_at);
+        }
+        foreach ($pending as $tool) {
+            $this->assertNull($tool->reviewed_by);
+            $this->assertNull($tool->reviewed_at);
+        }
+        foreach (Tool::where('status', ToolStatus::Rejected)->get() as $rejected) {
+            $this->assertNotEmpty($rejected->rejection_reason);
+        }
+        $this->assertSame(0, Tool::where('status', '!=', ToolStatus::Rejected)->whereNotNull('rejection_reason')->count());
+    }
+
+    public function test_running_the_seeder_again_keeps_reviewed_at_and_restores_an_edited_status(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $approved = Tool::where('name', 'Claude')->firstOrFail();
+        $reviewedAt = $approved->reviewed_at;
+        $this->travel(1)->hour();
+        $pending = Tool::where('name', 'Perplexity')->firstOrFail();
+        $pending->forceFill(['status' => ToolStatus::Approved])->save(); // an owner approved it in dev
+
+        $this->seed(ToolSeeder::class);
+
+        $this->assertEquals($reviewedAt, $approved->fresh()->reviewed_at);
+        $this->assertSame(ToolStatus::Pending, $pending->fresh()->status);
     }
 
     public function test_rerunning_restores_an_edited_tool_with_its_relations(): void
@@ -91,8 +138,8 @@ class ToolSeederTest extends TestCase
         $this->assertSame(1, $tool->categories()->count());
         $this->assertSame(3, $tool->tags()->count());
         $this->assertSame(2, $tool->roles()->count());
-        $this->assertSame(8, DB::table('tools')->count());
-        $this->assertSame(25, DB::table('tool_roles')->count());
+        $this->assertSame(13, DB::table('tools')->count());
+        $this->assertSame(36, DB::table('tool_roles')->count());
     }
 
     public function test_tools_get_no_creator_when_the_users_are_not_seeded(): void
@@ -101,7 +148,7 @@ class ToolSeederTest extends TestCase
 
         $this->seed(ToolSeeder::class);
 
-        $this->assertDatabaseCount('tools', 8);
+        $this->assertDatabaseCount('tools', 13);
         $this->assertSame(0, Tool::whereNotNull('user_id')->count());
     }
 

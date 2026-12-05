@@ -31,4 +31,9 @@ class User extends Authenticatable
             'role' => Role::class,
         ];
     }
+
+    public function isOwner(): bool
+    {
+        return $this->role === Role::Owner;
+    }
 }

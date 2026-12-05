@@ -48,6 +48,20 @@ export class ApiClient {
     return category.id;
   }
 
+  /** Id of the tool with exactly this name, as this role sees it (e.g. a seeded tool). */
+  async findToolId(name: string): Promise<number> {
+    const response = await this.context.get(`/api/tools?search=${encodeURIComponent(name)}`);
+    if (!response.ok()) {
+      throw new Error(`GET /api/tools failed: ${response.status()}`);
+    }
+    const page = (await response.json()) as { data: { id: number; name: string }[] };
+    const tool = page.data.find((item) => item.name === name);
+    if (!tool) {
+      throw new Error(`Tool "${name}" not found. Did you run db:seed?`);
+    }
+    return tool.id;
+  }
+
   /** Creates a tool with the minimum required fields. Returns its id. */
   async createTool(name: string, categoryName: string): Promise<number> {
     const categoryId = await this.categoryId(categoryName);

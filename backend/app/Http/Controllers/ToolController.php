@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Enums\Role;
 use App\Http\Requests\StoreToolRequest;
 use App\Http\Requests\ToolIndexRequest;
@@ -10,6 +11,7 @@ use App\Http\Resources\ToolListResource;
 use App\Http\Resources\ToolResource;
 use App\Models\Tag;
 use App\Models\Tool;
+use App\Services\AuditLogger;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -24,6 +26,8 @@ use Throwable;
 
 /**
  * Authorization lives in `ToolPolicy` and is applied by the `can` middleware in routes/api.php.
+ * Which tools a user can see is `Tool::visibleTo()`: the list applies it here, and the `{tool}`
+ * route binding applies it to show, update and delete (a hidden tool is a 404).
  */
 class ToolController extends Controller
 {
@@ -31,6 +35,7 @@ class ToolController extends Controller
 
     /**
      * Newest first, 12 per page. Filters combine with AND and only take one value each.
+     * Only tools the user may see (approved ones and their own; the owner sees all).
      */
     public function index(ToolIndexRequest $request): AnonymousResourceCollection
     {
@@ -41,6 +46,7 @@ class ToolController extends Controller
         $mine = $request->boolean('mine'); // absent or 0 = no effect
 
         $tools = Tool::query()
+            ->visibleTo($request->user())
             ->with(['categories', 'roles', 'images'])
             ->when($search !== null, fn ($query) => $query->nameContains($search))
             ->when($role !== null, fn ($query) => $query->recommendedFor(Role::from($role)))
@@ -55,19 +61,26 @@ class ToolController extends Controller
         return ToolListResource::collection($tools);
     }
 
-    public function store(StoreToolRequest $request): JsonResponse
+    /**
+     * A new tool is `pending` until the owner approves it; the owner's own tools are approved
+     * straight away. The status never comes from the request.
+     */
+    public function store(StoreToolRequest $request, AuditLogger $audit): JsonResponse
     {
         $validated = $request->validated();
 
         // Files are written inside the transaction, so a failure must remove them again.
-        $tool = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $validated): Tool {
-            return DB::transaction(function () use ($request, $validated, &$storedPaths): Tool {
+        $tool = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $validated, $audit): Tool {
+            return DB::transaction(function () use ($request, $validated, $audit, &$storedPaths): Tool {
                 $tool = new Tool($this->toolAttributes($validated));
                 $tool->creator()->associate($request->user());
+                $tool->assignInitialStatus($request->user());
                 $tool->save();
 
                 $this->syncRelations($tool, $validated);
                 $this->storeImages($tool, $request->file('images') ?? [], $storedPaths);
+
+                $audit->log(AuditAction::ToolCreated, $tool, ['status' => $tool->status->value]);
 
                 return $tool;
             });
@@ -85,18 +98,41 @@ class ToolController extends Controller
      * Replaces the whole tool, like submitting the edit form: fields and relations that
      * are left out of the request are cleared (images are the exception: existing ones stay
      * unless listed in `remove_image_ids`). Sent as POST with `_method=PUT`.
+     *
+     * The changes are worked out first (changed fields, relations and images). Only a real
+     * change by a non-owner sends the tool back to `pending`; saving the form untouched changes
+     * nothing and writes no audit row. The owner's edits keep the status.
      */
-    public function update(UpdateToolRequest $request, Tool $tool): ToolResource
+    public function update(UpdateToolRequest $request, Tool $tool, AuditLogger $audit): ToolResource
     {
         $validated = $request->validated();
 
-        $removedPaths = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $tool, $validated): array {
-            return DB::transaction(function () use ($request, $tool, $validated, &$storedPaths): array {
-                $tool->fill($this->toolAttributes($validated))->save();
+        $removedPaths = $this->withFileCleanupOnFailure(function (array &$storedPaths) use ($request, $tool, $validated, $audit): array {
+            return DB::transaction(function () use ($request, $tool, $validated, $audit, &$storedPaths): array {
+                $oldStatus = $tool->status;
 
-                $this->syncRelations($tool, $validated);
+                $tool->fill($this->toolAttributes($validated));
+                $changed = array_keys($tool->getDirty()); // only the form fields: the status is not fillable
+
+                $changed = [...$changed, ...$this->syncRelations($tool, $validated)];
+
                 $removedPaths = $this->removeImages($tool, $validated['remove_image_ids'] ?? []);
-                $this->storeImages($tool, $request->file('images') ?? [], $storedPaths);
+                $newImages = $request->file('images') ?? [];
+                $this->storeImages($tool, $newImages, $storedPaths);
+
+                if ($removedPaths !== [] || $newImages !== []) {
+                    $changed[] = 'images';
+                }
+
+                if ($changed !== []) {
+                    $tool->resetReviewAfterEditBy($request->user());
+                    $tool->save();
+
+                    $audit->log(AuditAction::ToolUpdated, $tool, [
+                        'changed' => $changed,
+                        'status' => ['old' => $oldStatus->value, 'new' => $tool->status->value],
+                    ]);
+                }
 
                 return $removedPaths;
             });
@@ -108,9 +144,14 @@ class ToolController extends Controller
         return $this->resourceFor($tool);
     }
 
-    public function destroy(Tool $tool): Response
+    public function destroy(Tool $tool, AuditLogger $audit): Response
     {
-        $tool->delete(); // image rows go with it (cascade)
+        DB::transaction(function () use ($tool, $audit): void {
+            // Logged first: the row keeps the name as `subject_label` once the tool is gone.
+            $audit->log(AuditAction::ToolDeleted, $tool, ['status' => $tool->status->value]);
+
+            $tool->delete(); // image rows go with it (cascade)
+        });
 
         Storage::disk('public')->deleteDirectory("tools/{$tool->id}");
 
@@ -206,23 +247,46 @@ class ToolController extends Controller
      * Replace categories, roles and tags with the submitted ones. Tags are created on the
      * fly and matched by slug, so "claude" reuses an existing "Claude".
      *
+     * Returns the names of the relations that really changed (`categories`, `roles`, `tags`),
+     * so the caller can tell a real edit from saving the form untouched.
+     *
      * @param  array<string, mixed>  $validated
+     * @return list<string>
      */
-    private function syncRelations(Tool $tool, array $validated): void
+    private function syncRelations(Tool $tool, array $validated): array
     {
-        $tool->categories()->sync($validated['category_ids']);
+        $changed = [];
 
-        // ToolRole has no primary key, so replace the rows with query-level calls.
-        $tool->roles()->delete();
-        $tool->roles()->createMany(array_map(
-            fn (string $role): array => ['role' => Role::from($role)],
-            $validated['roles'],
-        ));
+        $categories = $tool->categories()->sync($validated['category_ids']);
 
-        $tool->tags()->sync(array_map(
+        if ($categories['attached'] !== [] || $categories['detached'] !== []) {
+            $changed[] = 'categories';
+        }
+
+        $currentRoles = $tool->roles()->get()->map(fn ($toolRole): string => $toolRole->role->value)->sort()->values()->all();
+        $newRoles = collect($validated['roles'])->sort()->values()->all();
+
+        if ($currentRoles !== $newRoles) {
+            // ToolRole has no primary key, so replace the rows with query-level calls.
+            $tool->roles()->delete();
+            $tool->roles()->createMany(array_map(
+                fn (string $role): array => ['role' => Role::from($role)],
+                $validated['roles'],
+            ));
+
+            $changed[] = 'roles';
+        }
+
+        $tags = $tool->tags()->sync(array_map(
             fn (string $name): int => Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name])->id,
             $validated['tags'] ?? [],
         ));
+
+        if ($tags['attached'] !== [] || $tags['detached'] !== []) {
+            $changed[] = 'tags';
+        }
+
+        return $changed;
     }
 
     private function resourceFor(Tool $tool): ToolResource

@@ -13,12 +13,14 @@ use Illuminate\Support\Str;
 class CategoryController extends Controller
 {
     /**
-     * All categories by name, each with the number of tools in it.
+     * All categories by name, each with the number of approved tools in it. The count is the
+     * same for every user (pending and rejected tools are never counted), so it cannot leak
+     * a hidden tool and can be cached for everyone.
      */
     public function index(): AnonymousResourceCollection
     {
         return CategoryResource::collection(
-            Category::query()->withCount('tools')->orderBy('name')->get(),
+            Category::query()->withCount(['tools' => fn ($tools) => $tools->approved()])->orderBy('name')->get(),
         );
     }
 
@@ -30,7 +32,7 @@ class CategoryController extends Controller
         $name = $request->validated('name');
 
         $category = Category::create(['name' => $name, 'slug' => Str::slug($name)])
-            ->loadCount('tools');
+            ->loadCount(['tools' => fn ($tools) => $tools->approved()]);
 
         return (new CategoryResource($category))->response()->setStatusCode(Response::HTTP_CREATED);
     }
