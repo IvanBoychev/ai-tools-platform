@@ -136,6 +136,10 @@ class ToolController extends Controller
 
                 if ($changed !== []) {
                     $tool->resetReviewAfterEditBy($request->user());
+                    // A change that touched only relations or images leaves the model clean (on a
+                    // pending tool the reset sets what is already there), so no UPDATE would run and
+                    // `updated_at`, the version the owner's approve is checked against, would not move.
+                    $tool->updateTimestamps();
                     $tool->save();
 
                     $audit->log(AuditAction::ToolUpdated, $tool, [

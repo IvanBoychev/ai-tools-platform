@@ -7,10 +7,14 @@ use App\Enums\Role;
 use App\Enums\ToolStatus;
 use App\Models\AuditLog;
 use App\Models\Category;
+use App\Models\Tag;
 use App\Models\Tool;
+use App\Models\ToolImage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\InteractsWithToolApi;
 use Tests\TestCase;
@@ -293,6 +297,56 @@ class ToolReviewTest extends TestCase
         $this->putTool($author, $tool, [...$this->unchangedPayload($tool), 'url' => 'https://evil.example'])->assertOk();
 
         $this->approveTool($this->owner, $tool, ['updated_at' => $seen])->assertConflict();
+        $this->assertSame(ToolStatus::Pending, $tool->fresh()->status);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function relationOnlyEdits(): array
+    {
+        return [
+            'categories' => ['categories'],
+            'roles' => ['roles'],
+            'tags' => ['tags'],
+            'image added' => ['image added'],
+            'image removed' => ['image removed'],
+        ];
+    }
+
+    /**
+     * Security review of the whole PR, M1: on a tool that is already pending, an edit that changes
+     * only a relation or an image left the model clean (the reset to pending sets what is already
+     * there), so no UPDATE ran and `updated_at` did not move. The owner's stale approve then passed.
+     */
+    #[DataProvider('relationOnlyEdits')]
+    public function test_an_edit_that_changes_only_a_relation_or_an_image_still_changes_the_version(string $kind): void
+    {
+        $author = User::factory()->withRole(Role::Backend)->create();
+        $tool = $this->toolWithStatus(ToolStatus::Pending, $author);
+        $tool->categories()->attach(Category::factory()->create());
+        $tool->roles()->create(['role' => Role::Backend]);
+        $tool->tags()->attach(Tag::factory()->create(['name' => 'llm', 'slug' => 'llm']));
+        $path = "tools/{$tool->id}/shot.png";
+        Storage::disk('public')->put($path, 'file contents');
+        $image = ToolImage::factory()->for($tool)->create(['path' => $path, 'original_name' => 'shot.png']);
+        $seen = $tool->fresh()->updated_at->toJSON();
+        $this->travel(1)->minute();
+
+        $payload = $this->unchangedPayload($tool);
+        $payload = match ($kind) {
+            'categories' => [...$payload, 'category_ids' => [...$payload['category_ids'], Category::factory()->create()->id]],
+            'roles' => [...$payload, 'roles' => ['backend', 'qa']],
+            'tags' => [...$payload, 'tags' => [...$payload['tags'], 'brand new']],
+            'image added' => [...$payload, 'images' => [UploadedFile::fake()->create('new.png', 10, 'image/png')]],
+            'image removed' => [...$payload, 'remove_image_ids' => [$image->id]],
+        };
+
+        $this->putTool($author, $tool, $payload)->assertOk();
+
+        $this->assertNotEquals($seen, $tool->fresh()->updated_at->toJSON(), "Change: {$kind}");
+        $this->approveTool($this->owner, $tool, ['updated_at' => $seen])->assertConflict();
+        $this->rejectTool($this->owner, $tool, ['updated_at' => $seen])->assertConflict();
         $this->assertSame(ToolStatus::Pending, $tool->fresh()->status);
     }
 
