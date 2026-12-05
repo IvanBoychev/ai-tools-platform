@@ -46,7 +46,8 @@ class SettingsTest extends TestCase
         $this->assertDatabaseHas('settings', ['key' => 'two_factor_policy', 'value' => 'all']);
         $log = AuditLog::query()->where('action', 'settings.updated')->sole();
         $this->assertSame($owner->id, $log->user_id);
-        $this->assertSame(['key' => 'two_factor_policy', 'old' => 'owner', 'new' => 'all'], $log->metadata);
+        // Not assertSame: a MySQL JSON column returns the keys in its own order (key, new, old).
+        $this->assertEquals(['key' => 'two_factor_policy', 'old' => 'owner', 'new' => 'all'], $log->metadata);
         $this->getJson('/api/admin/settings')->assertJsonPath('two_factor_policy.value', 'all');
     }
 
@@ -169,7 +170,7 @@ class SettingsTest extends TestCase
             ->putJson('/api/admin/settings', ['two_factor_policy' => 'all'])->assertOk();
 
         $log = AuditLog::query()->where('action', 'settings.updated')->sole();
-        $this->assertSame(['key', 'old', 'new'], array_keys($log->metadata));
+        $this->assertEqualsCanonicalizing(['key', 'old', 'new'], array_keys($log->metadata));
         $this->assertNull($log->subject_type);
     }
 }

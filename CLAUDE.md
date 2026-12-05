@@ -103,6 +103,7 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 - Uploaded files are served by an Nginx `^~ /storage/` alias to `storage/app/public/`; do NOT use `storage:link` (symlinks on Windows bind mounts are unreliable).
 - `Storage::fake('public')` is set globally in `tests/TestCase.php` (a test once deleted real uploads); never write tests that touch the real `public` disk.
 - `curl.exe` on Windows mangles Cyrillic in arguments; test Cyrillic payloads from a file, a Pest test or the browser.
+- Tests: JSON columns (`audit_logs.metadata`): never `assertSame` on decoded arrays with 2+ keys, MySQL reorders keys (SQLite does not, so only CI fails); use `assertEquals` / `assertEqualsCanonicalizing`.
 - Details: `docs/setup/windows-and-docker.md`, one-time setup: `docs/setup/day-1-bootstrap.md`.
 
 ## Decisions (one line each; reasoning in `docs/decisions.md`)
