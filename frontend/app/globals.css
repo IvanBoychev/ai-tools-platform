@@ -42,7 +42,9 @@
 
   --interactive: #0e6fa3;
   --interactive-hover: #0b5a85;
-  --link: #0e6fa3;
+  /* Darker than `interactive`: link text on `layer-hover` (a hovered ghost button) must
+     reach 4.5:1; #0e6fa3 gave 4.49. Now 4.83 there, 5.91 on `layer` (docs/carbon-audit.md, M7). */
+  --link: #0d6a9b;
   --focus: #1494d2;
 
   --shell: #113b60;
