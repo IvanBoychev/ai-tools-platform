@@ -20,7 +20,10 @@ export default function Header() {
 
   return (
     <header className="h-12 bg-shell text-text-on-color">
-      <PendingCountSync />
+      {/* It reads usePathname() (to refresh the badge on every route change), which needs Suspense under cacheComponents; it renders nothing, so there is no fallback. */}
+      <Suspense fallback={null}>
+        <PendingCountSync />
+      </Suspense>
       <div className="mx-auto flex h-full w-full max-w-328 items-center justify-between px-4 lg:px-8">
         <div className="flex items-center">
           {/* usePathname() needs Suspense under cacheComponents; the fallback is the same markup without the active state, so nothing shifts. */}
