@@ -15,6 +15,7 @@ import type { Tool } from "@/lib/types";
 
 import { ErrorBox, Loading, NotFound } from "../status-views";
 import DeleteTool from "./delete-tool";
+import FeedbackSection, { isFeedbackOpen } from "./feedback/feedback-section";
 import ReviewBanner from "./review-banner";
 
 type DetailError = "not-found" | "network" | "other";
@@ -279,6 +280,10 @@ export default function ToolDetail() {
             ))}
           </ul>
         </section>
+      )}
+
+      {user && isFeedbackOpen(tool) && (
+        <FeedbackSection key={tool.id} tool={tool} viewerId={user.id} />
       )}
     </article>
   );

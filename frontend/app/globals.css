@@ -311,6 +311,15 @@ body {
   }
 }
 
+/* The same ring for a wrapper whose real control is visually hidden inside it (the star radios of the
+   rating input: the native radio is `sr-only`, its label is what the user sees). */
+@utility focus-ring-within {
+  &:has(:focus-visible) {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
+
 /* Carbon: on a FILLED button the ring alone is 1.5:1 against the fill, so a 1px `$focus-inset`
    line sits inside it. Use together with `focus-ring` (primary, danger; danger-ghost on hover).
    The outline covers 0-2px from the edge, this shadow starts inside the 1px border and covers
