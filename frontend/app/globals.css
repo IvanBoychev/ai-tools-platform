@@ -46,6 +46,9 @@
      reach 4.5:1; #0e6fa3 gave 4.49. Now 4.83 there, 5.91 on `layer` (docs/carbon-audit.md, M7). */
   --link: #0d6a9b;
   --focus: #1494d2;
+  /* Carbon `$focus-inset` (verified): the thin inner line that separates the focus ring from a
+     filled button. White: 5.5 on primary, 5.0 on danger, 3.39 against the ring. */
+  --focus-inset: #ffffff;
 
   --shell: #113b60;
   --shell-text-muted: #c2d3e3;
@@ -105,6 +108,8 @@
   --interactive-hover: #0b5a85;
   --link: #4db0e3;
   --focus: #1494d2;
+  /* As measured in the audit: 3.29 on primary, 3.62 on danger, 5.34 against the ring. */
+  --focus-inset: #161616;
 
   --shell: #113b60;
   --shell-text-muted: #c2d3e3;
@@ -182,6 +187,7 @@
   --color-interactive-hover: var(--interactive-hover);
   --color-link: var(--link);
   --color-focus: var(--focus);
+  --color-focus-inset: var(--focus-inset);
   --color-shell: var(--shell);
   --color-shell-text-muted: var(--shell-text-muted);
   --color-shell-active: var(--shell-active);
@@ -275,6 +281,16 @@ body {
   &:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
+  }
+}
+
+/* Carbon: on a FILLED button the ring alone is 1.5:1 against the fill, so a 1px `$focus-inset`
+   line sits inside it. Use together with `focus-ring` (primary, danger; danger-ghost on hover).
+   The outline covers 0-2px from the edge, this shadow starts inside the 1px border and covers
+   1-3px, so exactly 1px of it shows. */
+@utility focus-inset {
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--focus-inset);
   }
 }
 

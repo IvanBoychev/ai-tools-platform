@@ -14,14 +14,15 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-interactive text-text-on-color hover:bg-interactive-hover",
+          "focus-inset bg-interactive text-text-on-color hover:bg-interactive-hover",
         secondary:
           "border-border-strong bg-transparent text-text-primary hover:bg-layer-hover",
         ghost: "bg-transparent text-link hover:bg-layer-hover",
-        danger: "bg-danger text-text-on-color hover:brightness-90",
-        // Carbon "danger ghost": quiet until hovered (destructive trigger buttons).
+        danger: "focus-inset bg-danger text-text-on-color hover:brightness-90",
+        // Carbon "danger ghost": quiet until hovered (destructive trigger buttons); it is a
+        // filled button only while hovered, so the inset line only applies then.
         dangerGhost:
-          "bg-transparent text-error hover:bg-danger hover:text-text-on-color",
+          "bg-transparent text-error hover:bg-danger hover:text-text-on-color hover:focus-inset",
       },
       size: {
         default: "h-10 px-4",
