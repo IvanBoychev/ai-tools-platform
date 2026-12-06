@@ -101,7 +101,7 @@ export default function ReviewBanner({
           Ако редактираш инструмента, той ще бъде изпратен за одобрение отново.{" "}
           <Link
             href={`/tools/${tool.id}/edit`}
-            className="focus-ring text-link hover:underline"
+            className="focus-ring text-link underline underline-offset-2"
           >
             Редактирай инструмента
           </Link>

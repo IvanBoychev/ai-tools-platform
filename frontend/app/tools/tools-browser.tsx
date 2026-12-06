@@ -262,7 +262,10 @@ export default function ToolsBrowser() {
           {ownWaiting?.key === key && ownWaiting.waiting && (
             <p className="text-body-compact text-text-secondary">
               Твоите инструменти, които чакат одобрение, са в{" "}
-              <Link href="/profile" className="focus-ring text-link hover:underline">
+              <Link
+                href="/profile"
+                className="focus-ring text-link underline underline-offset-2"
+              >
                 Профил
               </Link>
               .
