@@ -16,7 +16,7 @@ TOTP through Fortify (`Features::twoFactorAuthentication(['confirm' => true, 'co
 
 **Login with a confirmed 2FA**
 1. `POST /login` with the right password → `200 {"two_factor": true}`; the user id waits in the session (`login.id`), nobody is logged in yet. A wrong password is the usual 422 (and `auth.login_failed`).
-2. `POST /two-factor-challenge` with `{code}` or `{recovery_code}` → `204` and the user is logged in. Wrong code → `422` (`errors.code` / `errors.recovery_code`). 5 tries per minute per user, then `429` with `Retry-After`, also for a correct code. Without step 1 the challenge is `422`.
+2. `POST /two-factor-challenge` with `{code}` or `{recovery_code}` → `204` and the user is logged in. Wrong code → `422` (`errors.code` / `errors.recovery_code`). 5 tries per minute per user, then `429` with `Retry-After`, also for a correct code. Without step 1 the challenge is `422`. If the owner reset the user's 2FA after step 1 (or the user has only an unconfirmed setup), the challenge ends with `409 {"message": "Двуфакторната защита е нулирана. Влез отново.", "code": "two_factor_reset"}` (`App\Http\Requests\TwoFactorLoginRequest`), the stored `login.id` is dropped, and the frontend returns to the login form (email kept, password field focused).
 3. An accepted TOTP code cannot be used again (Fortify caches it for the window). A recovery code is replaced by a new one when used.
 
 **Setup** (all behind `password.confirm`, answer `423` without a password confirmation in the last 15 minutes: `POST /user/confirm-password {password}` → `201`, 5 wrong passwords per minute per user, then `429`):

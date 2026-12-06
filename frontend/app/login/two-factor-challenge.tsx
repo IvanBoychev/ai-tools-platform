@@ -5,8 +5,13 @@ import { useState } from "react";
 import { InlineError } from "@/app/tools/status-views";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { api, TooManyRequestsError, ValidationError } from "@/lib/api";
-import { tooManyRequestsMessage } from "@/lib/two-factor";
+import {
+  api,
+  ApiError,
+  TooManyRequestsError,
+  ValidationError,
+} from "@/lib/api";
+import { tooManyRequestsMessage, TWO_FACTOR_RESET_CODE } from "@/lib/two-factor";
 
 /**
  * ALL second-step handling lives here (spec D2): a method is one entry of `METHODS`. Adding
@@ -57,9 +62,15 @@ type Props = {
   onSuccess: () => Promise<void>;
   /** Back to the email + password step. */
   onBack: () => void;
+  /** The owner reset this user's 2FA after the password step (409): the challenge is over. */
+  onReset: () => void;
 };
 
-export default function TwoFactorChallenge({ onSuccess, onBack }: Props) {
+export default function TwoFactorChallenge({
+  onSuccess,
+  onBack,
+  onReset,
+}: Props) {
   const [methodKey, setMethodKey] = useState<MethodKey>("totp");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -82,6 +93,15 @@ export default function TwoFactorChallenge({ onSuccess, onBack }: Props) {
       await api.post("/two-factor-challenge", { [method.field]: value });
       await onSuccess();
     } catch (caught) {
+      if (
+        caught instanceof ApiError &&
+        caught.status === 409 &&
+        caught.code === TWO_FACTOR_RESET_CODE
+      ) {
+        // Not a wrong code: there is nothing to type a code for any more. The parent shows the login form.
+        onReset();
+        return;
+      }
       if (caught instanceof ValidationError) {
         setError(method.invalid);
       } else if (caught instanceof TooManyRequestsError) {

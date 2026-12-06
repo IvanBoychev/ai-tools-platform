@@ -7,7 +7,7 @@ import {
   enableTwoFactorThroughUi,
   PASSWORD_REQUIRED,
 } from '../support/two-factor-ui';
-import { authFile, submitCredentials, TWOFA_USER, type RoleValue } from '../support/users';
+import { authFile, PASSWORD, submitCredentials, TWOFA_USER, type RoleValue } from '../support/users';
 
 const CATEGORY = 'Асистенти за код';
 const GUEST = { cookies: [], origins: [] };
@@ -384,7 +384,7 @@ test.describe('admin: access', () => {
 
 // ---------------------------------------------------------------------------------------------
 // /users: the 2FA column and „Нулирай 2FA“. twofa@qa.local turns its 2FA on in its own browser
-// (this test's page), the owner resets it from a second one.
+// (this test's page), the owner resets it from a second one. A third browser of the same user sits at\n// the code step meanwhile: its code, sent after the reset, ends the challenge (409) and the login form\n// comes back (Day 5, Stage 2).
 // ---------------------------------------------------------------------------------------------
 test.describe('admin: reset another user\'s 2FA (/users)', () => {
   test.use({
@@ -414,6 +414,20 @@ test.describe('admin: reset another user\'s 2FA (/users)', () => {
       await expect(page.getByText('Включена', { exact: true })).toBeVisible();
     });
 
+    // A guest browser of the same user: the password step is done, it waits at the code step while the owner resets.
+    const challenged = await (async () => {
+      const context = await browser.newContext({
+        storageState: GUEST,
+        baseURL: testInfo.project.use.baseURL,
+      });
+      // The guest session probe, and the 409 that the code sent after the reset gets on purpose.
+      const guard = guardContext(context, testInfo, [
+        GUEST_SESSION_PROBE,
+        /status of 409.*\/two-factor-challenge:\d/,
+      ]);
+      return { context, guard, page: await context.newPage() };
+    })();
+
     const owner = await (async () => {
       const context = await browser.newContext({
         storageState: authFile('owner'),
@@ -427,6 +441,11 @@ test.describe('admin: reset another user\'s 2FA (/users)', () => {
     })();
 
     try {
+      await test.step('a second browser of the user reaches the code step', async () => {
+        await submitCredentials(challenged.page, TWOFA_USER.email);
+        await expect(challenged.page.getByRole('heading', { name: 'Двуфакторна проверка' })).toBeVisible();
+      });
+
       const { page: ownerPage } = owner;
       await ownerPage.goto('/users');
       await expect(ownerPage.getByRole('heading', { level: 1, name: 'Потребители' })).toBeVisible();
@@ -447,11 +466,38 @@ test.describe('admin: reset another user\'s 2FA (/users)', () => {
       await confirmPasswordIfAsked(ownerPage, ownerPage.getByText('Двуфакторната защита е нулирана'));
       await expect(row).toContainText('Изключена');
       await expect(row.getByRole('button')).toHaveCount(0);
+
+      await test.step('the stale code ends the challenge and the login form comes back with the email', async () => {
+        const stale = challenged.page;
+        // No secret exists any more, so no code could be valid; the answer is 409, not a wrong-code 422.
+        await stale.getByLabel('Код за удостоверяване').fill('000000');
+        await stale.getByRole('button', { name: 'Потвърди' }).click();
+
+        // Next.js adds its own role=alert route announcer, so match by text.
+        await expect(
+          stale.getByRole('alert').filter({ hasText: 'Двуфакторната защита е нулирана. Влез отново.' }),
+        ).toBeVisible();
+        await expect(stale.getByRole('heading', { name: 'Двуфакторна проверка' })).toHaveCount(0);
+        await expect(stale.getByLabel('Имейл')).toHaveValue(TWOFA_USER.email);
+        const password = stale.getByLabel('Парола');
+        await expect(password).toHaveValue('');
+        await expect(password).toBeFocused();
+
+        // The same email logs in again with the password alone (typed into the focused field).
+        await stale.keyboard.type(PASSWORD);
+        await stale.getByRole('button', { name: 'Вход' }).click();
+        await expect(stale).toHaveURL(/\/dashboard$/);
+      });
     } finally {
       try {
         await owner.guard.finish();
       } finally {
         await owner.context.close();
+      }
+      try {
+        await challenged.guard.finish();
+      } finally {
+        await challenged.context.close();
       }
     }
   });
