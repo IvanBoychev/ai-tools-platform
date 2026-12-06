@@ -359,6 +359,9 @@ test.describe('comments: the form and the list', () => {
 
     await expect(feedback(page).getByLabel('Добави коментар')).toHaveValue('');
     await expect(feedback(page).getByText('0 / 1000')).toBeVisible();
+    // The re-shown page reloads the tool and its comments: let them land before the tool is deleted.
+    await expect(feedback(page).getByText('Още няма коментари. Бъди първият.')).toBeVisible();
+    await page.waitForLoadState('networkidle');
   });
 });
 
@@ -804,5 +807,40 @@ test.describe('comment edit and delete: nothing outlives the page', () => {
     await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(commentRows(page)).toHaveCount(1);
+    await page.waitForLoadState('networkidle'); // the re-show requests must land before the tool is deleted
+  });
+});
+// A tool that goes back to review while its page is hidden (an author's edit): the page is shown again
+// with the last known tool (approved), and the section must not ask for comments of a tool that is not
+// approved any more (the API answers 422, a console error the guard fails). Found by the full run:
+// `tools.spec.ts` "create → find … → delete" edits an approved tool and comes back to its page.
+test.describe('a tool that went back to review while its page was hidden', () => {
+  test.use({ storageState: authFile('frontend') });
+
+  test('shows no section and asks for no comments when the page is shown again', async ({ page }) => {
+    const tool = await newTool('comments-back-to-review');
+    await page.goto(`/tools?search=${encodeURIComponent(tool.name)}`);
+    await page.getByRole('link', { name: new RegExp(tool.name) }).click();
+    await expect(feedback(page)).toBeVisible();
+    await page.goBack(); // the tool page is hidden, not rebuilt
+
+    const api = await ApiClient.as('frontend');
+    try {
+      await api.updateTool(tool.id, tool.name, 'Асистенти за код', 'Changed while the page was hidden.');
+    } finally {
+      await api.dispose();
+    }
+
+    const commentRequests: string[] = [];
+    page.on('request', (request) => {
+      if (/\/comments/.test(request.url())) {
+        commentRequests.push(request.url());
+      }
+    });
+    await page.goForward();
+    await expect(page.getByText('Чака одобрение – вижда се само от теб и администратора.')).toBeVisible();
+    await expect(feedback(page)).toHaveCount(0);
+    await page.waitForLoadState('networkidle');
+    expect(commentRequests).toEqual([]);
   });
 });
