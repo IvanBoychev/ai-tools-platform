@@ -46,10 +46,6 @@ class AppServiceProvider extends ServiceProvider
         // return `{ data, links, meta }`: Laravel always wraps those.
         JsonResource::withoutWrapping();
 
-        // `{tool}` only resolves to a tool the user may see. A tool that exists but is hidden
-        // (pending or rejected, not theirs) fails exactly like a missing id: the same 404, so its
-        // existence does not leak. This is a provider, not routes/api.php, on purpose: a cached
-        // route file (`route:cache`) is not loaded again, and the scoping must never be lost.
         // Admin API: generous (the panel makes a handful of requests per page), but not unlimited,
         // because the owner's session is the most valuable one to steal (security review L3).
         RateLimiter::for('admin', fn (Request $request) => Limit::perMinute(120)->by(
@@ -75,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
 
         Event::subscribe(AuditAuthEvents::class);
 
+        // `{tool}` only resolves to a tool the user may see. A tool that exists but is hidden
+        // (pending or rejected, not theirs) fails exactly like a missing id: the same 404, so its
+        // existence does not leak. This is a provider, not routes/api.php, on purpose: a cached
+        // route file (`route:cache`) is not loaded again, and the scoping must never be lost.
         Route::bind('tool', function (string $value): Tool {
             // `auth:sanctum` runs before bindings, so a guest never gets here through the API.
             // If a route is ever added without it, answer 401, not a 500 from a null user.
