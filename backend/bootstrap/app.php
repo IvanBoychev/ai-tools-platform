@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTwoFactorWhenRequired;
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\ForceJsonResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
+
+        // Every path the SPA calls (= the CORS paths) answers JSON even without `Accept: application/json`.
+        // Without it Fortify's redirect branches run and `route('two-factor.login')` / `route('password.confirm')`
+        // do not exist (`views => false`): a 500. First in the global stack so the 405 and 419 are JSON too.
+        $middleware->prepend(ForceJsonResponse::class);
 
         // `role:owner` guards `/api/admin/*`. It must run before route model binding: otherwise a
         // non-owner calling `/api/admin/tools/{id}/approve` gets 404 for a hidden or missing tool

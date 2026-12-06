@@ -46,5 +46,7 @@ TOTP through Fortify (`Features::twoFactorAuthentication(['confirm' => true, 'co
 
 **CORS.** The browser calls Fortify's routes cross-origin too, and they are outside `api/*`: `config/cors.php` lists `two-factor-challenge` and `user/*`. `Tests\Feature\Http\CorsTest` walks the Fortify routes and fails when one is not covered.
 
+**Always JSON (Day 5, Stage 2).** Every path in `config/cors.php` (= every path the browser calls) answers JSON even without `Accept: application/json` (`App\Http\Middleware\ForceJsonResponse`, first in the global stack). Fortify's redirect branches and `password.confirm` would otherwise be a 500 (`route('two-factor.login')` and `route('password.confirm')` do not exist with `views => false`) or a redirect to a page that is not there. The SPA always sent the header, so nothing changes for it; curl, a form post or a probe now get the same status codes as the JSON request. A path added to `cors.php` is forced to JSON too; `AuthRoutesAnswerJsonTest` fails for a route that is in neither list.
+
 ## Related decisions
 Why cookie auth instead of tokens, headless Fortify, and the CORS setup (single fixed origin, `max_age` 0): see [`docs/decisions.md`](../decisions.md). Original spec: [`docs/specs/day-1-auth-and-roles.md`](../specs/day-1-auth-and-roles.md).
