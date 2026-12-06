@@ -264,11 +264,18 @@
 
 /* ---- 5. Type scale and motion ------------------------------------------- */
 
+/* Carbon letter-spacing (verified, Stage 3b): helper-text-01 0.32px, body-compact-01 0.16px. Our
+   names against Carbon's (docs/carbon-audit.md, section 6): helper = helper-text-01, body-compact =
+   body-compact-01, body = body-02 (no tracking), heading-01 = heading-compact-02, heading-02 =
+   heading-03, heading-03 = heading-04, heading-04 = heading-05 at weight 300 (Day 3 spec). The
+   numbering of our `heading-0N` is shifted against Carbon's on purpose; it is not renamed. */
 @theme {
   --text-helper: 0.75rem; /* 12 / 16 */
   --text-helper--line-height: 1rem;
+  --text-helper--letter-spacing: 0.32px;
   --text-body-compact: 0.875rem; /* 14 / 18 */
   --text-body-compact--line-height: 1.125rem;
+  --text-body-compact--letter-spacing: 0.16px;
   --text-body: 1rem; /* 16 / 24 */
   --text-body--line-height: 1.5rem;
   --text-heading-01: 1rem; /* 16 / 22, 600 */
