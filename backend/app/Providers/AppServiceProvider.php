@@ -66,6 +66,13 @@ class AppServiceProvider extends ServiceProvider
             'comment-edits|'.($request->user()?->getAuthIdentifier() ?? $request->ip()),
         ));
 
+        // Rating writes (PUT and DELETE share one bucket, so switching between them is no way round it): 30 a
+        // minute per user. One row per user and tool means nothing to flood, but an unthrottled write loop is
+        // still free CPU (Stage 4a security review L3).
+        RateLimiter::for('ratings', fn (Request $request) => Limit::perMinute(30)->by(
+            'ratings|'.($request->user()?->getAuthIdentifier() ?? $request->ip()),
+        ));
+
         Event::subscribe(AuditAuthEvents::class);
 
         Route::bind('tool', function (string $value): Tool {

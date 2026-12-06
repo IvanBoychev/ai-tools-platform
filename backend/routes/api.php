@@ -41,8 +41,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
         // `{tool}` only resolves to a tool the caller can see and `{comment}` only through such a tool
         // (AppServiceProvider), so a hidden one is the same 404 as a missing id. Approved-only is a 422 from the
         // form requests. The throttles run before the bindings, so every attempt counts.
-        Route::put('/tools/{tool}/rating', [ToolRatingController::class, 'update'])->can('rate', 'tool');
-        Route::delete('/tools/{tool}/rating', [ToolRatingController::class, 'destroy'])->can('rate', 'tool');
+        Route::put('/tools/{tool}/rating', [ToolRatingController::class, 'update'])
+            ->can('rate', 'tool')
+            ->middleware('throttle:ratings');
+        Route::delete('/tools/{tool}/rating', [ToolRatingController::class, 'destroy'])
+            ->can('rate', 'tool')
+            ->middleware('throttle:ratings');
         Route::get('/tools/{tool}/comments', [ToolCommentController::class, 'index'])->can('view', 'tool');
         Route::post('/tools/{tool}/comments', [ToolCommentController::class, 'store'])
             ->can('comment', 'tool')

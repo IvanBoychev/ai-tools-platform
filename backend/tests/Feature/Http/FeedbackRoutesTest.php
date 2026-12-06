@@ -29,8 +29,8 @@ class FeedbackRoutesTest extends TestCase
     public static function routes(): array
     {
         return [
-            'PUT rating' => ['PUT', 'api/tools/{tool}/rating', 'can:rate,tool', null],
-            'DELETE rating' => ['DELETE', 'api/tools/{tool}/rating', 'can:rate,tool', null],
+            'PUT rating' => ['PUT', 'api/tools/{tool}/rating', 'can:rate,tool', 'throttle:ratings'],
+            'DELETE rating' => ['DELETE', 'api/tools/{tool}/rating', 'can:rate,tool', 'throttle:ratings'],
             'GET comments' => ['GET', 'api/tools/{tool}/comments', 'can:view,tool', null],
             'POST comment' => ['POST', 'api/tools/{tool}/comments', 'can:comment,tool', 'throttle:comments'],
             'PATCH comment' => ['PATCH', 'api/comments/{comment}', 'can:update,comment', 'throttle:comment-edits'],
@@ -62,22 +62,26 @@ class FeedbackRoutesTest extends TestCase
         $this->assertSame($throttle === null ? [] : [$throttle], $throttles);
     }
 
-    public function test_the_two_write_throttles_are_separate_named_limiters(): void
+    public function test_the_write_throttles_are_separate_named_limiters(): void
     {
         $this->assertNotNull(RateLimiter::limiter('comments'));
         $this->assertNotNull(RateLimiter::limiter('comment-edits'));
+        $this->assertNotNull(RateLimiter::limiter('ratings'));
 
         $request = Request::create('/');
         $request->setUserResolver(fn () => User::factory()->make(['id' => 7]));
 
         $create = RateLimiter::limiter('comments')($request);
         $edit = RateLimiter::limiter('comment-edits')($request);
+        $rate = RateLimiter::limiter('ratings')($request);
 
         $this->assertSame(10, $create->maxAttempts);
         $this->assertSame(30, $edit->maxAttempts);
+        $this->assertSame(30, $rate->maxAttempts);
         $this->assertSame(60, $create->decaySeconds);
         $this->assertSame(60, $edit->decaySeconds);
-        $this->assertNotSame($create->key, $edit->key, 'one bucket per limiter');
+        $this->assertSame(60, $rate->decaySeconds);
+        $this->assertCount(3, array_unique([$create->key, $edit->key, $rate->key]), 'one bucket per limiter');
     }
 
     public function test_the_routes_are_forced_to_json_like_every_api_path(): void

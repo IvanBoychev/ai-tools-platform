@@ -337,4 +337,28 @@ class ToolRatingControllerTest extends TestCase
         $this->putJson("/api/tools/{$tool->id}/rating", ['rating' => 5])->assertUnauthorized();
         $this->deleteJson("/api/tools/{$tool->id}/rating")->assertUnauthorized();
     }
+
+    // --- throttle -------------------------------------------------------------------------------------------
+
+    public function test_rating_writes_are_limited_to_30_a_minute_per_user_across_put_and_delete_with_a_bulgarian_429(): void
+    {
+        $tool = Tool::factory()->create();
+        $user = User::factory()->create();
+
+        $this->actingAs($user);
+        foreach (range(1, 30) as $n) {
+            $this->putJson("/api/tools/{$tool->id}/rating", ['rating' => ($n % 5) + 1])->assertOk();
+        }
+
+        // PUT and DELETE share one bucket: the 31st write is refused whichever verb it is.
+        $response = $this->deleteJson("/api/tools/{$tool->id}/rating")->assertStatus(429);
+
+        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитайте отново след \d+ сек\.$/u', $response->json('message'));
+        $this->assertNotNull($response->headers->get('Retry-After'));
+        $this->assertSame(1, ToolRating::count(), 'the refused DELETE removed nothing');
+
+        // Another user is not affected, and reading is not throttled.
+        $this->actingAs(User::factory()->create())->putJson("/api/tools/{$tool->id}/rating", ['rating' => 5])->assertOk();
+        $this->actingAs($user)->getJson("/api/tools/{$tool->id}")->assertOk();
+    }
 }
