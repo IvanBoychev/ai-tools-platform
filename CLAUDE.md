@@ -114,7 +114,7 @@ MCP via `docker compose exec -T backend php artisan boost:mcp` (backend must be 
 
 ## Decisions (one line each; reasoning in `docs/decisions.md`)
 - Custom Docker env, not the starter kit. Docker Desktop + WSL 2. Project stays in `D:\Web Dev\`.
-- Next.js dev on webpack, not Turbopack (hot reload on Windows); Tailwind via PostCSS because of it.
+- Next.js dev on webpack, not Turbopack (hot reload on Windows); Tailwind via PostCSS in dev and in `next build` (no Turbopack loader).
 - Laravel Boost MCP via the backend container from the root `.mcp.json`; Boost Tailwind skill dropped.
 - Auth: Sanctum SPA cookie + headless Fortify, no API tokens, no registration (accounts are seeded).
 - CORS: one fixed `allowed_origins` (`FRONTEND_URL`), no regex; `max_age` 0.

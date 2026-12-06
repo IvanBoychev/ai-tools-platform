@@ -17,6 +17,6 @@ php-fpm runs as `www-data`, but `docker compose exec backend php artisan ...` ru
 Fix: `docker compose restart backend`. The entrypoint (`docker/php/entrypoint.sh`) re-applies `chown`/`chmod` on every container start. Do not run php-fpm as root.
 
 ## Tailwind under webpack
-Tailwind is wired via PostCSS (`@tailwindcss/postcss` + `frontend/postcss.config.mjs`) because the dev server runs with `--webpack`. `create-next-app` had set it up with `@tailwindcss/turbopack`, which only works under Turbopack, so under webpack no utility classes were generated and the page was unstyled. `@tailwindcss/turbopack` is left installed but unused. `@tailwindcss/postcss` is pinned to exactly the same version as `tailwindcss` (currently 4.3.3); keep them in sync. If we ever switch back to Turbopack, check that Tailwind isn't processed twice (PostCSS and the Turbopack loader).
+Tailwind is wired through PostCSS (`@tailwindcss/postcss` + `frontend/postcss.config.mjs`) in both dev (`--webpack`) and `next build` (Turbopack); `@tailwindcss/postcss` is pinned to exactly the same version as `tailwindcss` (currently 4.3.3); keep them in sync. `create-next-app` had also set up `@tailwindcss/turbopack`; under webpack it generated no utilities, and Day 5 Stage 5 removed it after comparing the built CSS with and without it (byte-identical, 44367 bytes), so Tailwind is not processed twice.
 
 See also: [`day-1-bootstrap.md`](day-1-bootstrap.md) (one-time setup and troubleshooting), [`../decisions.md`](../decisions.md).
