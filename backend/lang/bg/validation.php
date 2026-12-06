@@ -36,6 +36,9 @@ return [
     'slug_too_long' => 'Полето „:attribute“ е твърде дълго (след преобразуване за адреса над :max символа).',
     'images_total' => 'Един инструмент може да има най-много :max снимки.',
 
+    // A unique-index violation that validation could not see (`App\Support\UniqueViolation`).
+    'tag_name_taken' => 'Вече има таг с такова име.',
+
     'attributes' => [
         'name' => 'Име',
         'url' => 'Линк',

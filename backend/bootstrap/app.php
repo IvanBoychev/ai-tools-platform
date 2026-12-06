@@ -4,9 +4,11 @@ use App\Http\Middleware\EnsureTwoFactorWhenRequired;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\RequirePassword;
+use App\Support\UniqueViolation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -82,6 +84,23 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->json(['message' => 'Не е намерено.'], 404);
+        });
+
+        // A unique index that validation could not see (another request won the race, or a stored row the
+        // `unique` check does not match) is a 422 on the field, shaped like any validation error, not a 500.
+        // Not reported either: it is an expected outcome of a race, not a fault. Indexes `UniqueViolation`
+        // does not know stay a reported 500.
+        $exceptions->dontReportWhen(
+            fn (Throwable $e): bool => $e instanceof UniqueConstraintViolationException && UniqueViolation::errors($e) !== null,
+        );
+        $exceptions->render(function (UniqueConstraintViolationException $e, Request $request) use ($wantsJson) {
+            $errors = $wantsJson($request) ? UniqueViolation::errors($e) : null;
+
+            if ($errors === null) {
+                return null;
+            }
+
+            return response()->json(['message' => array_values($errors)[0][0], 'errors' => $errors], 422);
         });
 
         $exceptions->render(function (AuthenticationException $e, Request $request) use ($wantsJson) {
