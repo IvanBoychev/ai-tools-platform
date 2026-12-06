@@ -108,7 +108,8 @@ export default function ToolDetail() {
   }
 
   const tool = current.tool;
-  const viewerIsOwner = user?.role.value === "owner";
+  // The review buttons follow the API's own rule (`ToolPolicy::review`), not the role name.
+  const canReview = tool.can.review;
 
   return (
     <article className="flex flex-col gap-8">
@@ -122,12 +123,12 @@ export default function ToolDetail() {
 
       {/* Reading column: max 70ch. */}
       <div className="flex max-w-[70ch] flex-col gap-8">
-        {viewerIsOwner && <ReviewMessages review={review} />}
+        {canReview && <ReviewMessages review={review} />}
         {user && (
           <ReviewBanner
             tool={tool}
             viewerId={user.id}
-            viewerIsOwner={viewerIsOwner}
+            canReview={canReview}
             review={review}
           />
         )}

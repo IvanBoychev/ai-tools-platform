@@ -33,20 +33,20 @@ const ICON: Record<ToolStatusValue, LucideIcon> = {
  * - pending / rejected: a banner, with the rejection reason; the author is told that editing sends
  *   the tool for review again (D4: only a non-owner's edit does), with a link to the edit page;
  * - approved: nothing for the author; the owner gets a short panel so a takedown stays reachable;
- * - the owner also gets „Одобри“ / „Откажи“ here (the buttons fit the status). `viewerIsOwner` is UX
- *   only: the API refuses everyone else.
+ * - whoever `can.review` (the owner) also gets „Одобри“ / „Откажи“ here (the buttons fit the status).
+ *   The flag is UX only: the API refuses everyone else.
  *
  * The copy depends on who reads it: the author is „ти“, the owner reading someone else's tool is not.
  */
 export default function ReviewBanner({
   tool,
   viewerId,
-  viewerIsOwner,
+  canReview,
   review,
 }: {
   tool: Tool;
   viewerId: number;
-  viewerIsOwner: boolean;
+  canReview: boolean;
   review: ToolReview;
 }) {
   const status = tool.status;
@@ -54,7 +54,7 @@ export default function ReviewBanner({
     return null;
   }
   const value = status.value;
-  if (value === "approved" && !viewerIsOwner) {
+  if (value === "approved" && !canReview) {
     return null;
   }
 
@@ -75,8 +75,9 @@ export default function ReviewBanner({
   }
 
   // An owner's own edits keep the status, so the „sent for review again“ hint is for other authors only.
+  // (Only the owner can review today, so "can review" stands for "is the owner" here.)
   const showEditHint =
-    value === "rejected" && viewerIsAuthor && !viewerIsOwner && tool.can.update;
+    value === "rejected" && viewerIsAuthor && !canReview && tool.can.update;
 
   return (
     <section
@@ -107,7 +108,7 @@ export default function ReviewBanner({
         </p>
       )}
 
-      {viewerIsOwner && (
+      {canReview && (
         <ReviewButtons
           tool={{
             id: tool.id,

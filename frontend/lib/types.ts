@@ -96,7 +96,7 @@ export type Tool = ToolListItem & {
   tags: Tag[];
   images: ToolImage[];
   /** Computed by the backend policy; the UI only uses it to show buttons. */
-  can: { update: boolean; delete: boolean };
+  can: { update: boolean; delete: boolean; review: boolean };
   updated_at: string;
 };
 
