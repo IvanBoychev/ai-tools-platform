@@ -16,12 +16,12 @@ return [
     'image' => 'Полето „:attribute“ трябва да е изображение.',
     'integer' => 'Полето „:attribute“ трябва да е цяло число.',
     'mimes' => 'Полето „:attribute“ трябва да е файл от тип: :values.',
-    'uploaded' => 'Файлът „:attribute“ не можа да се качи. Проверете размера му (до 5 MB).',
+    'uploaded' => 'Файлът „:attribute“ не можа да се качи. Провери размера му (до 5 MB).',
     'between' => [
         'numeric' => 'Полето „:attribute“ трябва да е между :min и :max.',
     ],
     'min' => [
-        'array' => 'Изберете поне :min за „:attribute“.',
+        'array' => 'Избери поне :min за „:attribute“.',
         'numeric' => 'Полето „:attribute“ трябва да е поне :min.',
     ],
     'max' => [

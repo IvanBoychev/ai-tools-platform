@@ -127,8 +127,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->json([
                 'message' => $seconds === null
-                    ? 'Твърде много опити. Опитайте отново по-късно.'
-                    : "Твърде много опити. Опитайте отново след {$seconds} сек.",
+                    ? 'Твърде много опити. Опитай отново по-късно.'
+                    : "Твърде много опити. Опитай отново след {$seconds} сек.",
             ], 429, $e->getHeaders());
         });
     })->create();

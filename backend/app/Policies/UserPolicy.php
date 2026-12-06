@@ -28,7 +28,7 @@ class UserPolicy
         }
 
         return $user->is($target)
-            ? Response::deny('Не можете да нулирате собствената си двуфакторна защита.')
+            ? Response::deny('Не можеш да нулираш собствената си двуфакторна защита.')
             : Response::allow();
     }
 }

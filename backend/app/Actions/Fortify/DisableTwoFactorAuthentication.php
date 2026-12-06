@@ -16,7 +16,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication as FortifyDisableTwoF
  */
 class DisableTwoFactorAuthentication extends FortifyDisableTwoFactorAuthentication
 {
-    public const REQUIRED_MESSAGE = 'Двуфакторната защита е задължителна за вашия профил и не може да бъде изключена.';
+    public const REQUIRED_MESSAGE = 'Двуфакторната защита е задължителна за твоя профил и не може да бъде изключена.';
 
     public function __construct(private readonly Settings $settings) {}
 

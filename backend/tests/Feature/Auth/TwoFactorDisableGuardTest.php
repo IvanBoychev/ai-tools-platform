@@ -20,7 +20,7 @@ class TwoFactorDisableGuardTest extends TestCase
     use InteractsWithTwoFactor;
     use LazilyRefreshDatabase;
 
-    private const REQUIRED = 'Двуфакторната защита е задължителна за вашия профил и не може да бъде изключена.';
+    private const REQUIRED = 'Двуфакторната защита е задължителна за твоя профил и не може да бъде изключена.';
 
     /**
      * @return array<string, mixed>
@@ -97,7 +97,7 @@ class TwoFactorDisableGuardTest extends TestCase
         $this->actingAs($qa)->withConfirmedPassword()
             ->postJson('/user/two-factor-authentication', ['force' => true])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['two_factor' => 'Двуфакторната защита вече е включена. За да я смените, първо я изключете.']);
+            ->assertJsonValidationErrors(['two_factor' => 'Двуфакторната защита вече е включена. За да я смениш, първо я изключи.']);
 
         $this->assertSame($before, $this->twoFactorState($qa));
     }

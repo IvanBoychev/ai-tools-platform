@@ -158,7 +158,7 @@ test.describe('rating on the tool page', () => {
           status: 429,
           contentType: 'application/json',
           headers: { 'Retry-After': '30' },
-          body: JSON.stringify({ message: 'Твърде много опити. Опитайте отново след 30 сек.' }),
+          body: JSON.stringify({ message: 'Твърде много опити. Опитай отново след 30 сек.' }),
         });
         return;
       }
@@ -433,7 +433,7 @@ test.describe('comment form errors', () => {
           status: 429,
           contentType: 'application/json',
           headers: { 'Retry-After': '30' },
-          body: JSON.stringify({ message: 'Твърде много опити. Опитайте отново след 30 сек.' }),
+          body: JSON.stringify({ message: 'Твърде много опити. Опитай отново след 30 сек.' }),
         });
         return;
       }
@@ -711,7 +711,7 @@ test.describe('comment edit and delete errors', () => {
   test('an edit refused with 429 says so inline and keeps the draft', async ({ page }) => {
     const tool = await newTool('comments-edit-429');
     const id = await commentAs('backend', tool.id, 'Текст');
-    await answer(page, id, 'PATCH', 429, { message: 'Твърде много опити. Опитайте отново след 30 сек.' });
+    await answer(page, id, 'PATCH', 429, { message: 'Твърде много опити. Опитай отново след 30 сек.' });
     await page.goto(`/tools/${tool.id}`);
 
     const row = commentRows(page).first();

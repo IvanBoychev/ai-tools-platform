@@ -132,7 +132,7 @@ class AuthRoutesAnswerJsonTest extends TestCase
             $this->send('POST', '/login', $accept, ['email' => $user->email, 'password' => 'nope']),
             429,
             'sixth login',
-        )->assertJsonFragment(['message' => 'Твърде много опити. Опитайте отново след 60 сек.']);
+        )->assertJsonFragment(['message' => 'Твърде много опити. Опитай отново след 60 сек.']);
     }
 
     // --- logout and the password status ----------------------------------------------------------
@@ -177,7 +177,7 @@ class AuthRoutesAnswerJsonTest extends TestCase
         }
 
         $this->assertAnswer($this->send('POST', '/user/confirm-password', $accept, ['password' => 'nope']), 429, 'sixth wrong confirmation')
-            ->assertJsonFragment(['message' => 'Твърде много опити. Опитайте отново след 60 сек.']);
+            ->assertJsonFragment(['message' => 'Твърде много опити. Опитай отново след 60 сек.']);
     }
 
     // --- the 2FA challenge -------------------------------------------------------------------------

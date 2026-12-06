@@ -28,7 +28,7 @@ class EnsureTwoFactorWhenRequiredTest extends TestCase
     use LazilyRefreshDatabase;
 
     private const LOCKED = [
-        'message' => 'Двуфакторната защита е задължителна за вашия профил. Включете я, за да продължите.',
+        'message' => 'Двуфакторната защита е задължителна за твоя профил. Включи я, за да продължиш.',
         'code' => 'two_factor_required',
     ];
 

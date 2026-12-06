@@ -57,14 +57,14 @@ class LocalizedErrorMessagesTest extends TestCase
 
         $this->asSpa()->actingAs($owner)->postJson("/api/admin/users/{$owner->id}/two-factor/reset")
             ->assertForbidden()
-            ->assertJson(['message' => 'Не можете да нулирате собствената си двуфакторна защита.']);
+            ->assertJson(['message' => 'Не можеш да нулираш собствената си двуфакторна защита.']);
     }
 
     public function test_the_role_middleware_message_is_unchanged(): void
     {
         $this->actingAs(User::factory()->withRole(Role::Qa)->create())
             ->getJson('/api/admin/stats')
-            ->assertForbidden()->assertJson(['message' => 'Нямате достъп до тази част от приложението.']);
+            ->assertForbidden()->assertJson(['message' => 'Нямаш достъп до тази част от приложението.']);
     }
 
     // --- 404: a bound model that does not exist (or is hidden) -------------------------------------------------------

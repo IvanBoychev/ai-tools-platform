@@ -353,7 +353,7 @@ class ToolRatingControllerTest extends TestCase
         // PUT and DELETE share one bucket: the 31st write is refused whichever verb it is.
         $response = $this->deleteJson("/api/tools/{$tool->id}/rating")->assertStatus(429);
 
-        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитайте отново след \d+ сек\.$/u', $response->json('message'));
+        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитай отново след \d+ сек\.$/u', $response->json('message'));
         $this->assertNotNull($response->headers->get('Retry-After'));
         $this->assertSame(1, ToolRating::count(), 'the refused DELETE removed nothing');
 

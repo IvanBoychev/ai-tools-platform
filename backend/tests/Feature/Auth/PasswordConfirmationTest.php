@@ -104,7 +104,7 @@ class PasswordConfirmationTest extends TestCase
         $this->postJson('/user/confirm-password', ['password' => 'nope'])
             ->assertTooManyRequests()
             ->assertHeader('Retry-After')
-            ->assertJsonFragment(['message' => 'Твърде много опити. Опитайте отново след 60 сек.']);
+            ->assertJsonFragment(['message' => 'Твърде много опити. Опитай отново след 60 сек.']);
         $this->postJson('/user/confirm-password', ['password' => 'password'])->assertTooManyRequests();
         $this->assertNull(session('auth.password_confirmed_at'));
 

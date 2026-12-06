@@ -532,7 +532,7 @@ class ToolCommentControllerTest extends TestCase
 
         $response = $this->postJson("/api/tools/{$tool->id}/comments", ['body' => 'Единадесети'])->assertStatus(429);
 
-        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитайте отново след \d+ сек\.$/u', $response->json('message'));
+        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитай отново след \d+ сек\.$/u', $response->json('message'));
         $this->assertNotNull($response->headers->get('Retry-After'));
         $this->assertSame(10, ToolComment::count());
 
@@ -565,7 +565,7 @@ class ToolCommentControllerTest extends TestCase
 
         $response = $this->patchJson("/api/comments/{$comment->id}", ['body' => 'Тридесет и първа'])->assertStatus(429);
 
-        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитайте отново след \d+ сек\.$/u', $response->json('message'));
+        $this->assertMatchesRegularExpression('/^Твърде много опити\. Опитай отново след \d+ сек\.$/u', $response->json('message'));
         $this->assertNotNull($response->headers->get('Retry-After'));
         $this->assertSame('Версия 30', $comment->fresh()->body);
 
