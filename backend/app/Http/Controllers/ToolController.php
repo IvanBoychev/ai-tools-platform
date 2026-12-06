@@ -299,7 +299,7 @@ class ToolController extends Controller
         }
 
         $tags = $tool->tags()->sync(array_map(
-            fn (string $name): int => Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name])->id,
+            fn (string $name): int => $this->tagFor($name)->id,
             $validated['tags'] ?? [],
         ));
 
@@ -308,6 +308,22 @@ class ToolController extends Controller
         }
 
         return $changed;
+    }
+
+    /**
+     * The tag for a submitted name: matched by slug ("claude" reuses "Claude"), else by exact name, else created.
+     *
+     * The name lookup covers a stored tag whose name matches but whose slug differs: creating one would hit
+     * the unique name, and answering with an error would confirm that a tag exists even when it only sits on
+     * hidden tools (security review of Day 5 Stage 2b, L1). Reusing it reveals nothing.
+     */
+    private function tagFor(string $name): Tag
+    {
+        $slug = Str::slug($name);
+
+        return Tag::query()->where('slug', $slug)->first()
+            ?? Tag::query()->where('name', $name)->first()
+            ?? Tag::firstOrCreate(['slug' => $slug], ['name' => $name]);
     }
 
     private function resourceFor(Tool $tool): ToolResource

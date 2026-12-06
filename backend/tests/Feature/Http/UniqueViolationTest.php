@@ -95,13 +95,27 @@ class UniqueViolationTest extends TestCase
         $this->assertSame('Old Name', $tool->fresh()->name);
     }
 
-    public function test_a_tag_whose_name_exists_under_another_slug_is_422_on_tags(): void
+    public function test_a_tag_stored_under_another_slug_is_reused_not_refused(): void
     {
-        // Same name, different slug: `firstOrCreate` by slug finds nothing and the insert hits the unique name.
-        Tag::factory()->create(['name' => 'Dup', 'slug' => 'something-else']);
+        // Same name, different slug: looking up by slug alone finds nothing and the insert would hit the
+        // unique name. The stored tag is reused instead; an answer would also confirm that a tag exists
+        // even when it only sits on hidden tools (security review of Stage 2b, L1).
+        $stored = Tag::factory()->create(['name' => 'Dup', 'slug' => 'something-else']);
         $user = User::factory()->withRole(Role::Pm)->create();
 
-        $this->postTool($user, $this->validToolPayload(['tags' => ['Dup']]))
+        $this->postTool($user, $this->validToolPayload(['tags' => ['Dup']]))->assertCreated()
+            ->assertJsonPath('tags.0.id', $stored->id);
+
+        $this->assertSame(1, Tag::count());
+    }
+
+    public function test_a_tag_name_taken_in_the_meantime_under_another_slug_is_422_on_tags(): void
+    {
+        // The backstop for the race the lookup above cannot see (the conflicting tag appears after it).
+        $user = User::factory()->withRole(Role::Pm)->create();
+        $this->raceBefore(Tag::class, 'creating', fn () => Tag::factory()->create(['name' => 'Racy', 'slug' => 'other-slug']));
+
+        $this->postTool($user, $this->validToolPayload(['tags' => ['Racy']]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['tags' => 'Вече има таг с такова име.']);
 
