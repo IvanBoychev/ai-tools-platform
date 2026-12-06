@@ -141,8 +141,8 @@ Effort: high. Laravel Boost: off. **Carbon MCP: on.** Start from the "Carbon rul
 **Tool detail page (approved tools only; hidden for pending/rejected):**
 - Section „Оценки и коментари“.
 - Average: „4,3 от 5 · 12 оценки“ (Bulgarian decimal comma, correct plural: 1 оценка / N оценки), or „Още няма оценки“.
-- Own rating: accessible **radio group** of 5 stars („Твоята оценка“), keyboard arrows, visible focus, each option labelled „3 звезди от 5“. Saves on selection with a toast. „Премахни оценката“ as a text link when set. For the tool's author: no widget, text „Не можеш да оценяваш собствения си инструмент.“
-- Comments: textarea „Добави коментар“ with a live counter (`n/1000`), submit „Публикувай“, list with author name, relative date („преди 5 мин.“, absolute date in `title`/`<time datetime>`), „(редактиран)“. Inline edit („Редактирай“ → „Запази“ / „Отказ“), delete with AlertDialog (focus on „Отказ“). Owner sees „Изтрий“ on every comment. Empty state „Още няма коментари. Бъди първият.“ „Покажи още“ for pagination.
+- Own rating: accessible **radio group** of 5 stars („Твоята оценка“), keyboard arrows, visible focus, each option labelled „3 звезди от 5“. Saves on selection with a toast. „Премахни оценката“ as a ghost button when set (it acts, it does not navigate; Carbon audit, `docs/decisions.md` Stage 3b). For the tool's author: no widget, text „Не можеш да оценяваш собствения си инструмент.“
+- Comments: textarea „Добави коментар“ with a live counter (`n/1000`), submit „Публикувай“, list with author name, relative date („преди 5 мин.“, absolute date in `title`/`<time datetime>`), „(редактиран)“. Inline edit („Редактирай“ → „Запази“ / „Отказ“), delete with AlertDialog (focus on „Отказ“). Owner sees „Изтрий“ on every comment. Empty state „Още няма коментари. Бъди първият.“ „Покажи още“ (a ghost button, not a link) for pagination.
 - Error states: 422 (field errors), 429 („Твърде много коментари. Опитай пак след минута.“), 403/404 via the existing handlers.
 - Draft state resets on navigation (Activity keeps hidden pages: same fix pattern as the Day 4 dialogs).
 

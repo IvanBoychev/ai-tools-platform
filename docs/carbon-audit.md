@@ -11,9 +11,9 @@ Read-only audit of the whole frontend against IBM Carbon guidance, done with the
 | Rank | Count | Items |
 |---|---|---|
 | **Must-fix** (accessibility or clear inconsistency) | **7**, **all fixed in Stage 3b-1** (section 11) | M1 focus on filled buttons, M2 focus on hover surfaces, M3 inline links, M4 user menu axe, M5 English 404, M6 login eyebrow, M7 ghost hover contrast |
-| **Should-fix** | **11** | S1 sheet focus, S2 toasts, S3 mono font, S4 type tracking, S5 overlay token, S6 shell hover, S7 heading order, S8 nested tile, S9 error boundary, S10 spacing, S11 record deviations |
+| **Should-fix** | **11**, **9 fixed in Stage 3b-2** (section 12), 2 in the backlog | S1 sheet focus, S2 toasts, S4 type tracking, S5 overlay token, S6 shell hover, S7 heading order, S8 nested tile, S10 spacing, S11 record deviations: fixed. S3 mono font, S9 error boundary: backlog |
 | **Won't-fix** (with reason) | **8** | W1–W8 |
-| Candidates, not verified | 3 | C1, C2, C3 |
+| Candidates, not verified | 3 | C3 accepted (3b-2); C1, C2 in the backlog |
 
 Overlay axe results: sheet, category dialog, password dialog, two alertdialogs, toast, edit page: **0 violations** in light and dark. User menu: **1 serious + 3 moderate** (M4). Initial focus and Esc focus-return work everywhere except the sheet's initial focus (S1).
 
@@ -48,19 +48,19 @@ Sizes used below: **S** ≤ 30 min, **M** 1–2 h, **L** > 2 h (including screen
 
 | ID | Where | Carbon reference | Finding | Change | Size |
 |---|---|---|---|---|---|
-| **S1** | `mobile-nav.tsx:60`, `sheet.tsx:61` | [Modal: focus handling](https://carbondesignsystem.com/building-blocks/core/components/modal/accessibility/#modal) *(TOC only)* | Probe: on open, focus lands on the **theme radio** at the bottom (Radix skips links when choosing the first focusable), not on the first nav link. Esc returns focus to „Меню“ correctly. | `onOpenAutoFocus` → focus the first nav link (or the close button). | S |
-| **S2** | `sonner.tsx:18`, `review-actions.tsx:142`, `settings-form.tsx:87`, `users-list.tsx:132`, `recovery-codes.tsx:49` | [Notification: toast](https://carbondesignsystem.com/building-blocks/core/components/notification/guidelines/#notification) *(placement/dismissal bodies not returned: verify by hand)* | Probe: live region exists (`polite`) but its name is English „Notifications alt+T“; no close button; auto-dismiss ≈ 4.3 s, also for the error toast that carries an instruction („Маркирай кодовете…“); position bottom-right; 3 toasts lack the final period the copy rules use. | `containerAriaLabel="Известия"`; `closeButton`; error toasts with `duration: Infinity`; add the periods; check placement against Carbon by hand. | S |
-| **S3** | `globals.css:331-345`, `tool-form.tsx:392,407`, `recovery-codes.tsx:84`, `enable-two-factor.tsx:130` | [Typography: mono font stack](https://carbondesignsystem.com/building-blocks/foundations/typography/overview/#typography) *(TOC only)* | Markdown `code`/`pre` have **no monospace** (render in Plex Sans); `font-mono` elsewhere is the system stack, not Plex Mono. | `next/font` IBM Plex Mono 400, `--font-mono`, use in `.markdown code/pre` and `font-mono`. | M |
-| **S4** | `globals.css:239-257` | Type tokens *(unverified: MCP returned no table)* | No letter-spacing on the small styles (Carbon productive: 0.16 px at 14 px, 0.32 px at 12 px); our `heading-0N` numbering is shifted against Carbon's (see 6). | Add `--text-*--letter-spacing` for helper/body-compact; comment the mapping. **Values now verified** (Stage 3b-1): body-compact-01 0.16 px, helper-text-01 0.32 px; still to do in 3b-2. | S |
-| **S5** | `dialog.tsx:42`, `alert-dialog.tsx:44`, `sheet.tsx:40` | [Modal color: page overlay `$overlay`](https://carbondesignsystem.com/building-blocks/core/components/modal/specifications/#color) | `bg-black/50` is a palette colour outside `globals.css` (breaks the "semantic tokens only" rule); same value in both themes. | `--overlay` token, both themes (Carbon `$overlay` = rgba(0,0,0,0.6), **verified** in Stage 3b-1; still to do in 3b-2). | S |
-| **S6** | `user-menu.tsx:28`, `mobile-nav.tsx:55`, `main-nav.tsx:36` | UI shell header hover *(TOC only)* | Shell hover uses `layer-hover` at 10 %: effective tint ≈ 1.29:1 (light) and **≈ 1.01:1 (dark)** on a shell that is the same in both themes; nav links change only text colour. | `--shell-hover` token (translucent white), use on all shell hovers. | S |
-| **S7** | `tool-card.tsx:20` | WCAG 1.3.1 / axe `heading-order` | `/tools`: `h1` then card titles as `h3` (no `h2`). `/dashboard` and `/profile` are fine. Not scanned by the e2e axe (no best-practice tag). | `headingLevel` prop on `ToolCard`; `/tools` uses `h2`. | S |
-| **S8** | `recovery-codes.tsx:81` inside `security-view.tsx:200` | Layering model (own rule: nested = `layer-2`) | `Tile` (`layer`) inside `Tile` (`layer`): no layer step, no visible boundary. By code, not by screenshot. | `bg-layer-2` on the inner tile. | S |
-| **S9** | no `app/error.tsx`, `global-error.tsx` | [Error management empty states](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states/) | A render error shows Next's default English screen. Hard to trigger in e2e. | Bulgarian error boundaries with „Опитай отново“; test by forcing a throw in a dev-only route or a unit-level render. | M |
-| **S10** | `nav-badge.tsx:32` (`px-1.5`), `sheet.tsx:92` (`pr-14`) | Spacing scale *(unverified)* | Two off-scale paddings (6 px, 56 px); everything else in `app/` and `components/` is on the 8 px list. | `px-2`, `pr-12`. | S |
-| **S11** | `docs/decisions.md` | n/a | The deviations in section 2 (field label 14 px, tag step 80, button heights, greeting weight) exist only in the Day 3 spec. | One decisions entry listing them with the reason. | S |
+| **S1** ✔ `f7c0471` | `mobile-nav.tsx:60`, `sheet.tsx:61` | [Modal: focus handling](https://carbondesignsystem.com/building-blocks/core/components/modal/accessibility/#modal) *(TOC only)* | Probe: on open, focus lands on the **theme radio** at the bottom (Radix skips links when choosing the first focusable), not on the first nav link. Esc returns focus to „Меню“ correctly. | `onOpenAutoFocus` → focus the first nav link (or the close button). | S |
+| **S2** ✔ `72296b8` | `sonner.tsx:18`, `review-actions.tsx:142`, `settings-form.tsx:87`, `users-list.tsx:132`, `recovery-codes.tsx:49` | [Notification: toast](https://carbondesignsystem.com/building-blocks/core/components/notification/guidelines/#notification) *(placement/dismissal bodies not returned: verify by hand)* | Probe: live region exists (`polite`) but its name is English „Notifications alt+T“; no close button; auto-dismiss ≈ 4.3 s, also for the error toast that carries an instruction („Маркирай кодовете…“); position bottom-right; 3 toasts lack the final period the copy rules use. | `containerAriaLabel="Известия"`; `closeButton`; error toasts with `duration: Infinity`; add the periods; check placement against Carbon by hand. | S |
+| **S3** → backlog | `globals.css:331-345`, `tool-form.tsx:392,407`, `recovery-codes.tsx:84`, `enable-two-factor.tsx:130` | [Typography: mono font stack](https://carbondesignsystem.com/building-blocks/foundations/typography/overview/#typography) *(TOC only)* | Markdown `code`/`pre` have **no monospace** (render in Plex Sans); `font-mono` elsewhere is the system stack, not Plex Mono. | `next/font` IBM Plex Mono 400, `--font-mono`, use in `.markdown code/pre` and `font-mono`. | M |
+| **S4** ✔ `92d2a4c` | `globals.css:239-257` | Type tokens *(unverified: MCP returned no table)* | No letter-spacing on the small styles (Carbon productive: 0.16 px at 14 px, 0.32 px at 12 px); our `heading-0N` numbering is shifted against Carbon's (see 6). | Add `--text-*--letter-spacing` for helper/body-compact; comment the mapping. **Values verified** (Stage 3b-1): body-compact-01 0.16 px, helper-text-01 0.32 px; done in 3b-2. | S |
+| **S5** ✔ `e2b17dc` | `dialog.tsx:42`, `alert-dialog.tsx:44`, `sheet.tsx:40` | [Modal color: page overlay `$overlay`](https://carbondesignsystem.com/building-blocks/core/components/modal/specifications/#color) | `bg-black/50` is a palette colour outside `globals.css` (breaks the "semantic tokens only" rule); same value in both themes. | `--overlay` token, both themes (Carbon `$overlay` = rgba(0,0,0,0.6), **verified** in Stage 3b-1; done in 3b-2). | S |
+| **S6** ✔ `e2b17dc` | `user-menu.tsx:28`, `mobile-nav.tsx:55`, `main-nav.tsx:36` | UI shell header hover *(TOC only)* | Shell hover uses `layer-hover` at 10 %: effective tint ≈ 1.29:1 (light) and **≈ 1.01:1 (dark)** on a shell that is the same in both themes; nav links change only text colour. | `--shell-hover` token (translucent white), use on all shell hovers. | S |
+| **S7** ✔ `481c98d` | `tool-card.tsx:20` | WCAG 1.3.1 / axe `heading-order` | `/tools`: `h1` then card titles as `h3` (no `h2`). `/dashboard` and `/profile` are fine. Not scanned by the e2e axe (no best-practice tag). | `headingLevel` prop on `ToolCard`; `/tools` uses `h2`. | S |
+| **S8** ✔ `e9042d3` | `recovery-codes.tsx:81` inside `security-view.tsx:200` | Layering model (own rule: nested = `layer-2`) | `Tile` (`layer`) inside `Tile` (`layer`): no layer step, no visible boundary. By code, not by screenshot. | `bg-layer-2` on the inner tile. | S |
+| **S9** → backlog | no `app/error.tsx`, `global-error.tsx` | [Error management empty states](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states/) | A render error shows Next's default English screen. Hard to trigger in e2e. | Bulgarian error boundaries with „Опитай отново“; test by forcing a throw in a dev-only route or a unit-level render. | M |
+| **S10** ✔ `e9042d3` | `nav-badge.tsx:32` (`px-1.5`), `sheet.tsx:92` (`pr-14`) | Spacing scale *(unverified)* | Two off-scale paddings (6 px, 56 px); everything else in `app/` and `components/` is on the 8 px list. | `px-2`, `pr-12`. | S |
+| **S11** ✔ (docs commit, section 12) | `docs/decisions.md` | n/a | The deviations in section 2 (field label 14 px, tag step 80, button heights, greeting weight) exist only in the Day 3 spec. | One decisions entry listing them with the reason. | S |
 
-**Candidates, not verified** (code reading only): **C1** the identity block inside `role="menu"` (`user-menu.tsx:34`) may not be announced while arrowing through the menu; check with a screen reader. **C2** native checkbox/radio use `focus-ring` (inset 2 px) on a 16 px box (tool form, recovery codes): check visually, `outline-offset: 2px` is the usual fix. **C3** secondary button on hover: `border-strong` on `layer-hover` is 2.71:1 (3.32 at rest); the label stays 14.8:1, so likely acceptable; decide with M1/M2.
+**Candidates, not verified** (code reading only). Status after 3b-2: **C3 accepted**, **C1 and C2 in the backlog** (`docs/decisions.md`). **C1** the identity block inside `role="menu"` (`user-menu.tsx:34`) may not be announced while arrowing through the menu; check with a screen reader. **C2** native checkbox/radio use `focus-ring` (inset 2 px) on a 16 px box (tool form, recovery codes): check visually, `outline-offset: 2px` is the usual fix. **C3** secondary button on hover: `border-strong` on `layer-hover` is 2.71:1 (3.32 at rest); the label stays 14.8:1, so likely acceptable; decide with M1/M2.
 
 ## 5. Won't-fix
 
@@ -142,7 +142,7 @@ Sources: Carbon page links as noted. Where the MCP returned only headings, the r
 | **Relative dates** | `Intl.RelativeTimeFormat("bg")`, absolute date in `title` and `<time datetime>`. | Carbon date guidance not returned by the MCP: our decision. |
 | **Always** | Tokens only; links in running text underlined (M3); heading order h1 → h2 (section „Оценки и коментари“), comment authors are not headings; one toast sentence ending with a period; errors inline, not in a toast; axe on the section and the delete dialog in both themes. | Day 3 spec, this report |
 
-### Proposed `CLAUDE.md` lines (apply in 3b)
+### Proposed `CLAUDE.md` lines (applied in Stage 3b-2, see section 12)
 - **Status:** "Day 5 Stage 3a done: Carbon audit in `docs/carbon-audit.md`; 3b fixes in progress."
 - **Decision:** "Carbon audit (Day 5 Stage 3, `docs/carbon-audit.md`): focus = `--focus` plus `--focus-inset` on filled buttons; links inside a sentence are underlined; new UI follows the report's "Carbon rules for new UI" (actions are buttons, navigation is links; the tool page keeps its single primary; toasts end with a period)."
 
@@ -168,11 +168,11 @@ Sources: Carbon page links as noted. Where the MCP returned only headings, the r
 | 5 | **M1** `--focus-inset` on filled buttons | M | focus screenshots of primary/danger in both themes; axe | **Done** `16bef80` |
 | 6 | **M2** light `--focus` + `--focus-on-shell` | M | menu item, header, ghost hover; screenshot diffs reviewed, not blanket-updated | **Done** `30792e3` |
 | 7 | **M5** `not-found.tsx` (+ e2e, axe light/dark) | S | new e2e | **Done** `fd8ad65` |
-| 8 | **S1** sheet initial focus; **S2** toasts; **S7** heading order; **S8** nested tile; **S10** spacing | 5 × S | probe/e2e per item | Today |
-| 9 | **S5** `--overlay` token; **S6** `--shell-hover` token | 2 × S | screenshots (dialogs, header) | Today |
-| 10 | **S11** decisions entry; CLAUDE.md lines from section 8 | S | n/a | Today |
-| 11 | **S4** letter-spacing | S | verify Carbon values first; every screenshot shifts | Decide (do before 4b if cheap) |
-| 12 | **S3** Plex Mono | M | markdown + recovery-code screenshots | Decide (not needed by 4b) |
+| 8 | **S1** sheet initial focus; **S2** toasts; **S7** heading order; **S8** nested tile; **S10** spacing | 5 × S | probe/e2e per item | **Done** S1 `f7c0471`, S2 `72296b8`, S7 `481c98d`, S8 + S10 `e9042d3` |
+| 9 | **S5** `--overlay` token; **S6** `--shell-hover` token | 2 × S | screenshots (dialogs, header) | **Done** `e2b17dc` |
+| 10 | **S11** decisions entry; CLAUDE.md lines from section 8 | S | n/a | **Done** (docs commit) |
+| 11 | **S4** letter-spacing | S | verify Carbon values first; every screenshot shifts | **Done** `92d2a4c` |
+| 12 | **S3** Plex Mono | M | markdown + recovery-code screenshots | Backlog (decided in 3b-2) |
 | 13 | **S9** error boundaries | M | forced-throw test | Backlog |
 | 14 | **C1**, **C2** | S each | screen reader / visual check first | Backlog |
 
@@ -180,7 +180,7 @@ Rough total: must-fix ≈ 4–5 h, cheap should-fix ≈ 2–3 h, S3 + S9 ≈ 2�
 
 ## 11. Stage 3b-1 results (must-fix, rows 1–7)
 
-Date 2026-12-06, branch `feat/day-5-finalization`, baseline: 84/84 green before the audit; screenshots of the 12 pages × 2 widths × 2 themes captured before the first change and diffed after every commit. Stage 3b-2 (should-fix, rows 8–14) is a separate session and was **not started**.
+Date 2026-12-06, branch `feat/day-5-finalization`, baseline: 84/84 green before the audit; screenshots of the 12 pages × 2 widths × 2 themes captured before the first change and diffed after every commit. Stage 3b-2 (should-fix, rows 8–14) is section 12.
 
 **Carbon values verified** (they were *(unverified)* in 3a): `$focus-inset` #ffffff (light), body-compact-01 letter-spacing 0.16 px, helper-text-01 0.32 px, `$overlay` rgba(0,0,0,0.6). Only the first one is used in 3b-1 (M1). The dark `--focus-inset` stays #161616 as measured in 3a (Carbon's dark value was not verified).
 
@@ -246,9 +246,66 @@ Method: 48 pages (12 × 375/1280 × light/dark) before the first change, re-capt
 - **Header override proved, not assumed.** `focus-ring` draws `outline: 2px solid var(--focus)` straight from the raw property (it reads neither `--color-focus` from `@theme inline` nor `--ring`), so `[--focus:var(--focus-on-shell)]` on `<header>` reaches it. Screenshots of the brand link, a nav link, the user-menu trigger and the mobile menu button show a white ring in light **and** dark; the user-menu items (portalled out of the header) keep the normal ring (dark blue in light, #1494d2 in dark).
 - **M5 screenshot review found a real bug that axe cannot see:** `buttonVariants()` on a plain `Link` lost its border (base `border-transparent` beat the variant's `border-border-strong`); `Button` avoids this with `cn()` (tailwind-merge). `not-found.tsx` uses `cn(buttonVariants(...))`. Rule for later: `buttonVariants` outside `Button` goes through `cn()`.
 - The e2e checks the **404 status** of the unknown URL: the Next docs warn that after streaming has started the status can stay 200; here it is 404.
-- Still open from the audit: everything in section 4 (S1–S11) and the candidates C1–C3 (rows 8–14 of the fix list) → Stage 3b-2.
+- Still open from the audit after 3b-1: everything in section 4 (S1–S11) and the candidates C1–C3 (rows 8–14 of the fix list). Done in Stage 3b-2 (section 12).
 
 ### 11.6 Checks
 
 - `docker compose exec frontend npm run lint`: clean. `npm run typecheck` (frontend, `next typegen && tsc --noEmit`): clean. `e2e` `npm run typecheck`: clean.
 - Full Playwright suite (once, at the end, via the `test-runner` agent): **101 passed, 0 failed, 0 skipped, 0 flaky** (4.9 min; `setup`, `chromium`, `policy`). That is the 84 of the baseline + 14 overlay tests (`a11y-overlays.spec.ts`) + 3 not-found tests (`not-found.spec.ts`). No backend tests: frontend-only stage.
+
+## 12. Stage 3b-2 results (should-fix, rows 8–14)
+
+Date 2026-12-06, branch `feat/day-5-finalization`, baseline: 101/101 green at the end of 3b-1. Decisions and the accepted items are in `docs/decisions.md`, "Stage 3b".
+
+### 12.1 Commits
+
+| Row | Items | Commit | Change | Verified by |
+|---|---|---|---|---|
+| 8 | **S1** | `f7c0471` | `onOpenAutoFocus` on the sheet focuses the first nav link (a ref on the first item). | The sheet test now asserts the first link has focus and that Esc returns focus to „Меню“; it **fails on the old code** (focus "inactive") and passes now. |
+| 8 | **S2** | `72296b8` | Toaster: top right below the bar, `closeButton`, region „Известия“, close button „Затвори известието“, restyled in `globals.css`; the copy-failed toast has `duration: Infinity`; four toast texts got their final period. | New test (light + dark): clipboard refuses, toast still there after 6 s, axe with it open, **Alt+T → Tab → Tab** reaches the close button, Enter closes it. The recovery-code endpoints are mocked (the owner's real codes are never replaced). Specs that assert toast texts (admin, two-factor-policy, tools): 103 passed. |
+| 8 | **S7** | `481c98d` | `ToolCard`/`ToolGrid` take `headingLevel`; `/tools` passes 2. | New `checkHeadingOrder` (axe `heading-order`, any violation fails) over all 12 pages: **fails only `/tools` on the old code**, passes now. |
+| 8 | **S8**, **S10** | `e9042d3` | Inner recovery-codes tile `bg-layer-2`; badge `px-2`; sheet header `pr-12`. | Probe of the codes view (dark: the inner panel reads against the outer tile); navigation, overlay and admin specs 41/41. |
+| 9 | **S5**, **S6** | `e2b17dc` | Tokens `--overlay` (rgba 0,0,0,0.6) and `--shell-hover` (white 12 %); Dialog, AlertDialog, Sheet use `bg-overlay`; user menu, menu button and inactive nav links use `bg-shell-hover`. | Probes (below); navigation + a11y + overlay specs 69/69. |
+| 11 | **S4** | `92d2a4c` | `--text-helper--letter-spacing: 0.32px`, `--text-body-compact--letter-spacing: 0.16px` plus the mapping comment. | Computed style in the browser: 0.32px at 12 px, 0.16px at 14 px; screenshot review below. |
+| 10 | **S11** + docs | the commit with this section | decisions entry (deviations from section 2, C3, dark inset, Stage 4b wording, backlog), spec wording, `CLAUDE.md`, `e2e/README.md`, this file. | n/a |
+
+S3, S9, C1, C2 are not done: one line each in the Day 5 backlog of `docs/decisions.md`. C3 is accepted there.
+
+### 12.2 What Carbon said, and what is ours
+
+- **Fetched** (notification usage, style and accessibility pages): toasts come "from the top right", "should always be easily dismissed", may have a close button and may time out (example 5 s); no rule for error toasts; Esc closes a dismissible notification. The accessibility page says toasts "do not receive focus": we deliberately make the persistent error toast keyboard-reachable (decisions entry). Placement **is stated**, so the "keep bottom-right, mark unverified" fallback did not apply. Not stated: position relative to the UI shell header, so the 56 px top offset is our choice.
+- **Verified values used:** letter-spacing 0.32 / 0.16 px, `$overlay` rgba(0,0,0,0.6).
+- **Our values (not Carbon):** `--shell-hover` white 12 %, toast offset, 32 px close button.
+
+### 12.3 Contrast (same method as 3a)
+
+| Pair | Before | After | Need |
+|---|---|---|---|
+| Shell hover fill vs `shell`, light | 1.29 | **1.43** (#2e5373) | visible state change (no ratio required) |
+| Shell hover fill vs `shell`, dark | **1.02** (invisible) | 1.43 | same |
+| White text on the hover fill | n/a | 8.07 | 4.5 |
+| `shell-text-muted` on the hover fill | n/a | 5.28 | 4.5 |
+| White focus ring on the hover fill | n/a | 8.07 | 3 |
+| Active-link underline (`shell-active`) on the hover fill | n/a | **2.38** ✗ | 3: so the active nav link has **no** hover fill (its underline stays 3.41 on the bar) |
+
+### 12.4 Screenshots: which changed and why
+
+Method as in 3b-1: 48 pages (12 × 375/1280 × light/dark), compared pixel by pixel after every commit (changed pixels + bounding box, below-the-header box separately), red-pixel overlays for boxes that were not obviously noise. The **noise floor was measured first** by re-capturing the untouched app: the header clock (x ≈ 1060–1090, y 19–28), the timestamped test-tool name `E2E smoke screenshots <Date.now()>` on `dashboard`, `profile`, `tools`, `admin-tools`, `tool-detail` (a 12–20 px high box at the name), and `admin-audit` (rows grow with every e2e run). Nothing was blanket-updated (the screenshots are not committed).
+
+| After commit | Changed beyond noise | Why |
+|---|---|---|
+| S1 + S2 (one capture, the first after S1) | none | the sheet and toasts are not in the set |
+| S7 | none | h3 → h2 with the same class, pixel-identical |
+| S8 + S10 | every owner shot at **1280** (the pages with the header and the badge) | the pending badge is about 3 px wider (`px-2`); the overlay of `security-1280-light` shows red only on the badge and the clock. 375 shots and `login` unchanged |
+| S5 + S6 | none | no scrim or hover state in the set; checked with probes instead: hovered nav link (dark), hovered user-menu trigger (light), category dialog (dark), mobile sheet (light) opened; the other probe shots of the same run (hover on the menu button, the alertdialog, the remaining scheme of each) were captured but **not opened** |
+| S4 | **all 48** | text at 12 and 14 px is wider |
+
+**S4 review.** The boxes of all 48 were checked: every one starts in the top bar (y 14–21) or at the first text block and covers text only; 6 shots change height, the rest keep it (so no layout shift at 1280). **Opened (12 page types, alternating theme and width):** `login-375-light`, `dashboard-1280-dark`, `tools-1280-light`, `tool-detail-375-dark`, `tool-new-375-light`, `profile-1280-dark`, `security-1280-light`, `users-375-dark`, `admin-pending-375-light`, `admin-tools-1280-dark`, `admin-audit-375-light`, `admin-settings-375-dark`. **Opened because the box showed more than text** (height changed): `admin-pending-375-light` and `admin-tools-375-light`, each next to its version before S4. Not opened: the other 35 (their boxes were text only, and each page type was opened once in one theme and width).
+
+Findings: the extra width wraps the „г.“ of „Обновен 5.12.2026 г.“ onto its own line in three rows at 375 px (`admin-pending`: Perplexity, +16 px; `admin-tools`: Perplexity and ChatGPT, +32 px). That is reflow, nothing overflows or overlaps; a non-breaking space in that label is in the backlog. `admin-audit-375` changed height (4152 → 4080) because its rows are different log entries each run, not because of the tracking; its layout is intact.
+
+### 12.5 Checks
+
+- `docker compose exec frontend npm run lint`: clean. `npm run typecheck` (frontend) and `e2e` `npm run typecheck`: clean (checked after every commit).
+- Full Playwright suite (once, at the end, via the `test-runner` agent): **115 passed, 0 failed, 0 skipped, 0 flaky** (5.2 min; `setup` 7, `chromium` 104, `policy` 4). That is the 101 of 3b-1 + 2 error-toast tests (light, dark) + 12 heading-order tests (one per page).
+- No backend tests: frontend-only stage.
