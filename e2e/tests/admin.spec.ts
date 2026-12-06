@@ -114,6 +114,27 @@ test.describe('admin: approval queue', () => {
     }
   });
 
+  test('the nav badge follows new pending tools on every route change, not only on /admin', async ({
+    page,
+  }) => {
+    // One pending tool first, so the badge is there to read (it is hidden at 0 and while unknown).
+    await createPendingTool('badge-a');
+
+    await page.goto('/tools');
+    const badge = page.getByTestId('nav-pending-count');
+    await expect(badge).toBeVisible();
+    const before = Number(await badge.textContent());
+
+    // Someone else adds a tool while the owner is on another page.
+    await createPendingTool('badge-b');
+
+    // A client-side navigation (a link, not `page.goto`): the header stays mounted, so only a refresh
+    // tied to the route can pick the new tool up.
+    await mainNav(page).getByRole('link', { name: 'Табло' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(badge).toHaveText(String(before + 1));
+  });
+
   test('reject: a reason is required, the author sees it, the audit log records it', async ({
     page,
     browser,
