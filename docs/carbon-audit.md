@@ -309,3 +309,53 @@ Findings: the extra width wraps the „г.“ of „Обновен 5.12.2026 г.
 - `docker compose exec frontend npm run lint`: clean. `npm run typecheck` (frontend) and `e2e` `npm run typecheck`: clean (checked after every commit).
 - Full Playwright suite (once, at the end, via the `test-runner` agent): **115 passed, 0 failed, 0 skipped, 0 flaky** (5.2 min; `setup` 7, `chromium` 104, `policy` 4). That is the 101 of 3b-1 + 2 error-toast tests (light, dark) + 12 heading-order tests (one per page).
 - No backend tests: frontend-only stage.
+
+## 13. Stage 4b results (ratings and comments UI, final check of the new components)
+
+Date 2026-12-06, branch `feat/day-5-finalization`. Scope: only the new code (`frontend/app/tools/[id]/feedback/`, the rating line in `tool-card.tsx`, the admin label). Method as in 3a: code reading against section 8, grep, contrast measured with the same `Lum`/`CR` formula, screenshots. `code_audit` was **not** used (it sends source to IBM and found nothing in 3a).
+
+### 13.1 Guidance used (Carbon MCP, at the plan)
+`docs_search` for: radio button keyboard rules (single tab stop, arrow keys), text area character counter, common actions (edit, cancel "secondary button or link", delete impact levels, post-deletion: remove from the list + success notification), loading › load more, overflow › "Show more" buttons, contained list keyboard interactions, notification toast guidelines. `code_search "star rating"`: **no rating component** (only Select/ComboBox came back), so the widget is ours, built on native radios. Where a page returned headings only, the rule is our decision, as in section 8.
+
+### 13.2 Code reading against section 8
+| Rule | Result |
+|---|---|
+| One primary per view | pass: nothing in `feedback/` is primary; „Публикувай“, „Запази“ are `secondary`, „Отказ“, „Редактирай“, „Покажи още“, „Премахни оценката“ are `ghost`, „Изтрий“ is `dangerGhost` / the dialog's `danger` |
+| Actions are buttons, navigation is links | pass: there is no link in the section |
+| Tokens only | pass: grep for hex and palette colours in `feedback/` and `tool-card.tsx` finds none |
+| Plain text | pass: grep for `dangerouslySetInnerHTML`, `react-markdown`, `Markdown` finds only the comment that forbids them |
+| Toasts end with a period, errors inline | pass: five success toasts, every error is an `InlineError` or a field error |
+| Heading order | pass: h1 → h2 „Оценки и коментари“ → h3 „Коментари“, authors are not headings (axe `heading-order` over `tool-detail` is green) |
+| Label in name | pass: „Редактирай коментара от …“, „Изтрий коментара от …“ start with the visible word |
+| Touch target ≥ 40 px | pass: star labels `size-10`, buttons `h-10` |
+| Focus | pass: `focus-ring` on buttons and the heading, `focus-ring-within` (2 px `--focus`, inset) on the star label; focus returns to „Редактирай“ after an edit, goes to the first radio after „Премахни оценката“, to the first new row after „Покажи още“ and to the „Коментари“ heading after a delete |
+| Keyboard | pass: the radio group is one tab stop with arrow keys (tested); Esc cancels an edit and closes the dialog; „Покажи още“ keeps focus while loading (`aria-disabled`) |
+| Draft reset | pass: cleanup effects, pinned by tests |
+
+Two deliberate deviations from section 8 (both stronger, recorded in `docs/decisions.md`): the author name is semibold `body-compact`, not `heading-01`; the outline star uses `text-primary`/`text-secondary`, not `border-strong`.
+
+**Must-fix: none. Should-fix / won't-fix: none new.** Not covered: real screen-reader output (the same gap as C1), forced-colors mode, 200 % zoom of the section.
+
+### 13.3 Contrast (same formula as 3a and 3b)
+| Pair | Light | Dark | Need |
+|---|---|---|---|
+| Filled star and rating text, `text-primary` on the page | 16.45 | 16.45 | 4.5 |
+| Outline star, helper text, `text-secondary` on the page | 7.10 | 10.59 | 4.5 |
+| Rating line, `text-secondary` on a tile | 7.81 | 8.86 | 4.5 |
+| Rating line on a hovered tile | 6.38 | 7.40 | 4.5 |
+| „Редактирай“, „Покажи още“ (`link`) on the page | 5.38 | 7.44 | 4.5 |
+| Same on `layer-hover` | 4.83 | 5.20 | 4.5 |
+| „Изтрий“ (`error`) on the page | **4.55** | 7.63 | 4.5 |
+| „Изтрий“ hovered: white on `danger` | 5.00 | 5.00 | 4.5 |
+| Focus outline (`--focus`) on the page | 5.00 | 5.34 | 3 |
+| Focus outline on a field background | 5.00 | 3.41 | 3 |
+| Textarea border (`border-strong`) on the page | 3.02 | 5.45 | 3 |
+| Counter, `text-secondary` on a field | 7.10 | 6.76 | 4.5 |
+
+All pass. The tightest is „Изтрий“ in the light theme (4.55:1, an existing token pair, not changed here); axe passes with the section open in both themes.
+
+### 13.4 Screenshots
+Same process as 3b (pixel diff + bounding box, the header clock and the timestamped test-tool name are the noise floor). 48 shots compared before the first frontend commit and after the last one; **changed beyond noise:** `dashboard`, `tools`, `profile` (tiles grew by the rating line), `tool-detail` (the new section, +388 px at 1280, +442 px at 375). Unchanged: login, security, users, tool-new, admin-pending, admin-settings; `admin-tools` and `admin-audit` only by noise (a test tool's name, a longer log). **Opened:** `dashboard-1280-light`, `tools-375-dark` (cards), `tool-feedback-1280-light`, `tool-feedback-375-dark` (the new section: stars, counter, a multi-line comment, an edited mark, the owner's own row with both buttons, no overflow). Not opened: the other 48 files (each page type was opened once, in one theme and width). The Next.js dev badge shows in the corner of the section shots; it exists only in dev.
+
+### 13.5 MCP notes (Stage 4b)
+Used `docs_search` and one `code_search` at the plan; nothing at the audit. **Disable the Carbon MCP server after this stage** (`/mcp`): the project has no Carbon packages and the audit is finished.

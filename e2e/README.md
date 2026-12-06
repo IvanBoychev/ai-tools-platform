@@ -87,16 +87,17 @@ The seeded owner has a confirmed 2FA with the fixed, public dev secret `AITOOLSD
   - **From the list:** `/admin/tools?status=…&q=…` → the name links to the tool page → approve, takedown (with a reason), approve again; the banner copy differs for the owner and the author.
   - **Access:** the owner sees „Администрация“ and its sub-navigation; `qa` does not, and `/admin` shows the 403 view (declared 403).
   - **`/users`:** `twofa@qa.local` turns 2FA on in the test's own page; the owner (second browser) resets it with „Нулирай 2FA“ (alertdialog focuses „Отказ“; never offered for oneself). Whether the password dialog appears depends on whether the shared owner session confirmed its password in the last 15 minutes, so `confirmPasswordIfAsked` handles both and the 423 is declared. **Reset under an open challenge (Day 5 Stage 2):** a third, guest browser of the same user stops at the code step before the owner resets; its code afterwards (any value, there is no secret) gets 409 `two_factor_reset` (declared), the challenge disappears and the login form returns with the alert „Двуфакторната защита е нулирана. Влез отново.“, the email prefilled, the password empty and focused; typing the password logs in (3 `twofa@qa.local` logins in this test, the limit is 5 per minute).
-- `tests/a11y.spec.ts` also scans the four admin pages (`PAGES` in `support/pages.ts`) and the **queue with the reject dialog open**, each in light and dark.
+- `tests/feedback.spec.ts` (Day 5 Stage 4b, ratings and comments; 29 tests). **Every test creates its own approved tool** (`createApprovedTool` in `support/pages.ts`: `frontend` creates it, the owner approves it through the API) and deletes it in `afterEach`; it never rates or comments on a seeded tool. Covers: the rating line on cards and the dashboard (text + `sr-only` sentence); rate, change with the arrow keys, the plural, remove; the author's view (no widget); a pending tool has no section and sends no request to `/comments` (author and owner); comment form (counter, line breaks, whitespace-only refused, a `<script>`/`<img onerror>` comment shown as text and nothing runs); „Покажи още“ with 21 comments; 375 px overflow; inline edit (focus, „(редактиран)“, Esc/„Отказ“, unchanged text sends nothing, one edit at a time); delete dialog (focus on „Отказ“, focus to the heading afterwards); the owner moderating (audit row with the tool name and ids, never the text); a comment without an author („Изтрит потребител“, response mocked); 429/422/404/500 answers mocked with `page.route` and declared with `allowErrors`; drafts, an open edit and an open dialog gone after goBack/goForward; a tool that goes back to review while its page is hidden shows no section and asks for no comments. **Creating comments is limited to 10 a minute per user**: the groups use different viewers (qa, pm, designer, backend, owner, frontend), and `ApiClient.addComment` waits out one `Retry-After` instead of failing.
+- `tests/a11y-overlays.spec.ts` also scans, on a prepared `frontend`-authored tool with a rating and two comments (owner session): the **feedback section**, the **open inline edit** and the **delete alertdialog**, light and dark.- `tests/a11y.spec.ts` also scans the four admin pages (`PAGES` in `support/pages.ts`) and the **queue with the reject dialog open**, each in light and dark.
 - `tests/two-factor-policy.spec.ts` (project `policy`, last) also saves the 2FA policy through `/admin/settings` and checks the audit row. Saving a policy of `all` is deliberately not in the main project.
 
 ## Screenshots (not part of `npm test`)
 
 ```powershell
-npm run screenshots     # 48 PNG in e2e/screenshots/ (gitignored)
+npm run screenshots     # 52 PNG in e2e/screenshots/ (gitignored)
 ```
 
-8 pages × 375 / 1280 px × light / dark, named `{page}-{width}-{theme}.png`.
+12 pages × 375 / 1280 px × light / dark, named `{page}-{width}-{theme}.png`, plus `tool-feedback-{width}-{theme}.png` (the ratings and comments section on its own, Day 5 Stage 4b).
 
 ## Manual checklist (not automatable)
 
