@@ -139,12 +139,24 @@ export class ApiClient {
     }
   }
 
-  /** Posts a comment as this role. Returns its id. The tool must be approved. */
+  /**
+   * Posts a comment as this role. Returns its id. The tool must be approved. Creating a comment is
+   * limited to 10 a minute per user: a 429 is waited out once (its Retry-After), so a run that comes
+   * right after another one does not fail for a limit that is not the thing under test.
+   */
   async addComment(toolId: number, body: string): Promise<number> {
-    const response = await this.context.post(`/api/tools/${toolId}/comments`, {
+    let response = await this.context.post(`/api/tools/${toolId}/comments`, {
       headers: await this.csrfHeaders(),
       data: { body },
     });
+    if (response.status() === 429) {
+      const wait = Number.parseInt(response.headers()['retry-after'] ?? '60', 10);
+      await new Promise((resolve) => setTimeout(resolve, (Number.isNaN(wait) ? 60 : wait) * 1000 + 500));
+      response = await this.context.post(`/api/tools/${toolId}/comments`, {
+        headers: await this.csrfHeaders(),
+        data: { body },
+      });
+    }
     if (response.status() !== 201) {
       throw new Error(`POST /api/tools/${toolId}/comments failed: ${response.status()} ${await response.text()}`);
     }

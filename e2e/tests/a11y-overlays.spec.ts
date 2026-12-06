@@ -1,6 +1,7 @@
 import { allowErrors, expect, test } from '../support/fixtures';
 import { checkA11y } from '../support/a11y';
-import { createPageTool, deletePageTool } from '../support/pages';
+import { ApiClient } from '../support/api';
+import { createApprovedTool, createPageTool, deletePageTool } from '../support/pages';
 import { emulateScheme, expectTheme, type Scheme } from '../support/theme';
 import { authFile } from '../support/users';
 
@@ -125,6 +126,61 @@ for (const scheme of SCHEMES) {
       test('edit page', async ({ page }, testInfo) => {
         await open(page, scheme, `/tools/${tool.id}/edit`, 'Редакция на инструмент');
         await checkA11y(page, testInfo);
+      });
+    });
+
+    // Ratings and comments (Day 5 Stage 4b): the section with its radio group, an open inline edit and the
+    // delete dialog (as the owner moderating someone else's comment). The tool is written by `frontend`, so
+    // the owner sees the rating widget; one comment is the owner's own (edit + delete), one is qa's (delete).
+    test.describe('prepared tool with ratings and comments', () => {
+      let tool: { id: number; name: string };
+
+      test.beforeAll(async () => {
+        tool = await createApprovedTool('a11y-feedback', 'frontend');
+        for (const [role, body] of [
+          ['qa', 'Коментар на QA за проверка на достъпността.'],
+          ['owner', 'Коментар на собственика.\nС втори ред.'],
+        ] as const) {
+          const api = await ApiClient.as(role);
+          await api.addComment(tool.id, body);
+          await api.dispose();
+        }
+        const rater = await ApiClient.as('designer');
+        await rater.rateTool(tool.id, 4);
+        await rater.dispose();
+      });
+      test.afterAll(async () => {
+        await deletePageTool(tool.id);
+      });
+
+      const section = (page: import('@playwright/test').Page) => page.getByTestId('feedback-section');
+
+      test('feedback section', async ({ page }, testInfo) => {
+        await open(page, scheme, `/tools/${tool.id}`, tool.name);
+        await expect(section(page).getByTestId('comment')).toHaveCount(2);
+        await section(page).scrollIntoViewIfNeeded();
+        await settle(page);
+        await checkA11y(page, testInfo);
+      });
+
+      test('comment edit open', async ({ page }, testInfo) => {
+        await open(page, scheme, `/tools/${tool.id}`, tool.name);
+        await section(page).getByRole('button', { name: 'Редактирай коментара от Иван Иванов' }).click();
+        await expect(section(page).getByRole('textbox', { name: 'Редактирай коментара' })).toBeFocused();
+        await settle(page);
+        await checkA11y(page, testInfo);
+      });
+
+      test('comment delete alertdialog', async ({ page }, testInfo) => {
+        await open(page, scheme, `/tools/${tool.id}`, tool.name);
+        await section(page).getByRole('button', { name: 'Изтрий коментара от Георги Николов' }).click();
+        const dialog = page.getByRole('alertdialog', { name: 'Да изтрием ли коментара?' });
+        await expect(dialog).toBeVisible();
+        await settle(page);
+        await checkA11y(page, testInfo);
+        // Never confirmed here: the comment is the next test's.
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
       });
     });
 

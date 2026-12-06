@@ -391,10 +391,12 @@ test.describe('„Покажи още“', () => {
     page,
   }) => {
     const tool = await newTool('comments-more');
-    // 21 comments from three users (7 each, below the 10 a minute create limit of each).
+    // 21 comments from five users (4-5 each: the create limit is 10 a minute per user, and the rest of this
+    // file uses the same users).
     const ids: number[] = [];
-    for (const role of ['backend', 'designer', 'pm'] as const) {
-      for (let n = 1; n <= 7; n++) {
+    const perRole = { backend: 5, designer: 4, pm: 4, frontend: 4, owner: 4 } as const;
+    for (const [role, count] of Object.entries(perRole) as [RoleValue, number][]) {
+      for (let n = 1; n <= count; n++) {
         ids.push(await commentAs(role, tool.id, `${role} ${n}`));
       }
     }
@@ -472,5 +474,335 @@ test.describe('comment form errors', () => {
     await expect(feedback(page).getByText('Коментарът е твърде дълъг.')).toBeVisible();
     await expect(box).toHaveAttribute('aria-invalid', 'true');
     await expect(box).toHaveValue('Моят коментар');
+  });
+});
+// ---- comments: edit, delete, moderation (Stage 4b, commit 4b) ---------------------------------------
+
+test.describe('comments: edit your own', () => {
+  test.use({ storageState: authFile('qa') });
+
+  test('starts in the field, saves with „(редактиран)“; cancel and Esc drop the draft; focus returns', async ({
+    page,
+  }) => {
+    const tool = await newTool('comments-edit');
+    const original = 'Първоначален текст';
+    await commentAs('qa', tool.id, original);
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    const editButton = row.getByRole('button', { name: 'Редактирай коментара от Георги Николов' });
+    const editor = row.getByRole('textbox', { name: 'Редактирай коментара' });
+
+    // „Отказ“: the draft is dropped, nothing is marked as edited, the focus is back on „Редактирай“.
+    await editButton.click();
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue(original);
+    await expect(row.getByText(`${original.length} / 1000`)).toBeVisible();
+    await editor.fill('Чернова, която ще отпадне');
+    await row.getByRole('button', { name: 'Отказ' }).click();
+    await expect(row.getByTestId('comment-body')).toHaveText(original);
+    await expect(editButton).toBeFocused();
+    await expect(row.getByText('(редактиран)')).toHaveCount(0);
+
+    // Esc does the same.
+    await editButton.click();
+    await editor.fill('Друга чернова');
+    await page.keyboard.press('Escape');
+    await expect(row.getByTestId('comment-body')).toHaveText(original);
+    await expect(editButton).toBeFocused();
+
+    // „Запази“.
+    await editButton.click();
+    await editor.fill('Поправен текст');
+    await row.getByRole('button', { name: 'Запази' }).click();
+    await expect(page.getByText('Коментарът е запазен.')).toBeVisible();
+    await expect(row.getByTestId('comment-body')).toHaveText('Поправен текст');
+    await expect(row.getByText('(редактиран)')).toBeVisible();
+    await expect(editButton).toBeFocused();
+
+    // It is stored: the reload shows the new text and the mark.
+    await page.reload();
+    await expect(commentRows(page).first().getByTestId('comment-body')).toHaveText('Поправен текст');
+    await expect(commentRows(page).first().getByText('(редактиран)')).toBeVisible();
+  });
+
+});
+
+// The viewers of the next groups differ on purpose: creating comments is limited to 10 a minute per user
+// and this file makes many. Which role is signed in does not matter for what these check.
+test.describe('comments: edit, unchanged text', () => {
+  test.use({ storageState: authFile('pm') });
+
+  test('saving the same text sends nothing and does not mark the comment as edited', async ({ page }) => {
+    const tool = await newTool('comments-same');
+    await commentAs('pm', tool.id, 'Същият текст');
+    await page.goto(`/tools/${tool.id}`);
+    const patches: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') {
+        patches.push(request.url());
+      }
+    });
+
+    const row = commentRows(page).first();
+    await row.getByRole('button', { name: /^Редактирай/ }).click();
+    await row.getByRole('button', { name: 'Запази' }).click();
+
+    await expect(row.getByRole('textbox', { name: 'Редактирай коментара' })).toHaveCount(0);
+    await expect(row.getByText('(редактиран)')).toHaveCount(0);
+    expect(patches).toEqual([]);
+  });
+});
+
+test.describe('comments: who has buttons, one edit at a time', () => {
+  test.use({ storageState: authFile('designer') });
+
+  test('only your own comments have buttons, and only one edit is open at a time', async ({ page }) => {
+    const tool = await newTool('comments-one-edit');
+    await commentAs('designer', tool.id, 'Моят първи');
+    await commentAs('designer', tool.id, 'Моят втори');
+    await commentAs('pm', tool.id, 'Чужд коментар');
+    await page.goto(`/tools/${tool.id}`);
+    await expect(commentRows(page)).toHaveCount(3);
+
+    const foreign = commentRows(page).filter({ hasText: 'Чужд коментар' });
+    await expect(foreign.getByRole('button')).toHaveCount(0);
+
+    const first = commentRows(page).filter({ hasText: 'Моят първи' });
+    const second = commentRows(page).filter({ hasText: 'Моят втори' });
+    await first.getByRole('button', { name: /^Редактирай/ }).click();
+    await expect(first.getByRole('textbox', { name: 'Редактирай коментара' })).toBeVisible();
+    await second.getByRole('button', { name: /^Редактирай/ }).click();
+    await expect(second.getByRole('textbox', { name: 'Редактирай коментара' })).toBeVisible();
+    // The first editor (and its draft) is closed.
+    await expect(first.getByRole('textbox', { name: 'Редактирай коментара' })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Редактирай коментара' })).toHaveCount(1);
+  });
+});
+test.describe('comments: delete your own', () => {
+  test.use({ storageState: authFile('designer') });
+
+  test('asks first (focus on „Отказ“, Esc keeps it), then removes it and moves the focus to the heading', async ({
+    page,
+  }) => {
+    const tool = await newTool('comments-delete');
+    await commentAs('designer', tool.id, 'За изтриване');
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    const trigger = row.getByRole('button', { name: 'Изтрий коментара от Николета Стоянова' });
+    await trigger.click();
+    const dialog = page.getByRole('alertdialog', { name: 'Да изтрием ли коментара?' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText('Коментарът ще бъде изтрит окончателно.')).toBeVisible();
+    await expect(dialog.getByText(/одит лога/)).toHaveCount(0); // your own: not a moderation
+    await expect(dialog.getByRole('button', { name: 'Отказ' })).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(commentRows(page)).toHaveCount(1);
+
+    await trigger.click();
+    await dialog.getByRole('button', { name: 'Изтрий' }).click();
+    await expect(page.getByText('Коментарът е изтрит.')).toBeVisible();
+    await expect(commentRows(page)).toHaveCount(0);
+    await expect(feedback(page).getByText('Още няма коментари. Бъди първият.')).toBeVisible();
+    // The button that had the focus is gone: the heading takes it.
+    await expect(feedback(page).getByRole('heading', { level: 3, name: 'Коментари' })).toBeFocused();
+  });
+});
+
+test.describe('the owner moderates comments', () => {
+  test.use({ storageState: authFile('owner') });
+
+  test("deletes someone else's comment, cannot edit it, and the audit log records it without the text", async ({
+    page,
+  }) => {
+    const tool = await newTool('comments-moderation');
+    const text = 'Неподходящ коментар на qa';
+    const commentId = await commentAs('qa', tool.id, text);
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    await expect(row.getByRole('button', { name: /^Редактирай/ })).toHaveCount(0); // not even the owner edits
+    await row.getByRole('button', { name: 'Изтрий коментара от Георги Николов' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Да изтрием ли коментара?' });
+    await expect(dialog).toContainText(
+      'Коментарът на Георги Николов ще бъде изтрит окончателно. Изтриването се записва в одит лога.',
+    );
+    await dialog.getByRole('button', { name: 'Изтрий' }).click();
+    await expect(page.getByText('Коментарът е изтрит.')).toBeVisible();
+    await expect(commentRows(page)).toHaveCount(0);
+
+    await page.goto('/admin/audit?action=comment.');
+    await expect(page.getByRole('heading', { level: 1, name: 'Одит лог' })).toBeVisible();
+    const auditRow = page
+      .getByRole('row')
+      .filter({ hasText: tool.name })
+      .filter({ hasText: 'Изтрит коментар (модерация)' });
+    await expect(auditRow).toBeVisible();
+    await expect(auditRow).toContainText('Иван Иванов');
+    await expect(auditRow).toContainText(`Коментар №${commentId}`);
+    await expect(auditRow).toContainText(/Автор №\d+/);
+    // Ids only: the text of the comment is never written down, and no raw JSON is shown.
+    await expect(auditRow).not.toContainText(text);
+    await expect(auditRow).not.toContainText('{');
+  });
+
+  test("the owner's own comment has both buttons and no audit sentence", async ({ page }) => {
+    const tool = await newTool('comments-owner-own');
+    await commentAs('owner', tool.id, 'Коментар на собственика');
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    await expect(row.getByRole('button', { name: 'Редактирай коментара от Иван Иванов' })).toBeVisible();
+    await row.getByRole('button', { name: 'Изтрий коментара от Иван Иванов' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Да изтрием ли коментара?' });
+    await expect(dialog).toContainText('Коментарът ще бъде изтрит окончателно.');
+    await expect(dialog.getByText(/одит лога/)).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Отказ' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('a comment without an author is shown as „Изтрит потребител“', async ({ page }) => {
+    const tool = await newTool('comments-no-author');
+    await commentAs('qa', tool.id, 'Писал го е изтрит потребител');
+    // The API sends `author: null` once an account is removed (nothing in the app can remove one).
+    await page.route(new RegExp(`/api/tools/${tool.id}/comments\\?page=1`), async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.data = json.data.map((comment: object) => ({
+        ...comment,
+        author: null,
+        can: { update: false, delete: true },
+      }));
+      await route.fulfill({ response, json });
+    });
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    await expect(row.getByText('Изтрит потребител', { exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Изтрий коментара от Изтрит потребител' }).click();
+    await expect(page.getByRole('alertdialog')).toContainText('Коментарът на Изтрит потребител ще бъде изтрит');
+  });
+});
+
+test.describe('comment edit and delete errors', () => {
+  test.use({
+    storageState: authFile('backend'),
+    expectedConsoleErrors: allowErrors(/status of (404|429|500).*\/api\/comments\/\d+:\d/),
+  });
+
+  /** Answers `method` on this comment with a fixed status; everything else goes through. */
+  async function answer(page: Page, commentId: number, method: string, status: number, body: object) {
+    await page.route(`**/api/comments/${commentId}`, async (route) => {
+      if (route.request().method() === method) {
+        await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+        return;
+      }
+      await route.continue();
+    });
+  }
+
+  test('an edit refused with 429 says so inline and keeps the draft', async ({ page }) => {
+    const tool = await newTool('comments-edit-429');
+    const id = await commentAs('backend', tool.id, 'Текст');
+    await answer(page, id, 'PATCH', 429, { message: 'Твърде много опити. Опитайте отново след 30 сек.' });
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    await row.getByRole('button', { name: /^Редактирай/ }).click();
+    const editor = row.getByRole('textbox', { name: 'Редактирай коментара' });
+    await editor.fill('Нов текст');
+    await row.getByRole('button', { name: 'Запази' }).click();
+
+    await expect(row.getByRole('alert')).toContainText('Твърде много редакции. Опитай пак след минута.');
+    await expect(editor).toHaveValue('Нов текст');
+    await expect(editor).toBeFocused();
+  });
+
+  test('an edit of a comment that is gone (404) takes the row out and says so', async ({ page }) => {
+    const tool = await newTool('comments-edit-404');
+    const id = await commentAs('backend', tool.id, 'Текст');
+    await answer(page, id, 'PATCH', 404, { message: 'Не е намерено.' });
+    await page.goto(`/tools/${tool.id}`);
+
+    const row = commentRows(page).first();
+    await row.getByRole('button', { name: /^Редактирай/ }).click();
+    await row.getByRole('textbox', { name: 'Редактирай коментара' }).fill('Нов текст');
+    await row.getByRole('button', { name: 'Запази' }).click();
+
+    await expect(commentRows(page)).toHaveCount(0);
+    await expect(feedback(page).getByTestId('comments-notice')).toContainText('Коментарът вече не съществува.');
+    await expect(feedback(page).getByRole('heading', { level: 3, name: 'Коментари' })).toBeFocused();
+  });
+
+  test('a failed delete (500) is shown inside the dialog, which stays open', async ({ page }) => {
+    const tool = await newTool('comments-delete-500');
+    const id = await commentAs('backend', tool.id, 'Текст');
+    await answer(page, id, 'DELETE', 500, { message: 'Server Error' });
+    await page.goto(`/tools/${tool.id}`);
+
+    await commentRows(page).first().getByRole('button', { name: /^Изтрий/ }).click();
+    const dialog = page.getByRole('alertdialog');
+    await dialog.getByRole('button', { name: 'Изтрий' }).click();
+
+    await expect(dialog.getByRole('alert')).toContainText('Възникна грешка. Опитай отново.');
+    await expect(dialog).toBeVisible();
+    await expect(commentRows(page)).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Отказ' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('a delete of a comment that is gone (404) closes the dialog and says so', async ({ page }) => {
+    const tool = await newTool('comments-delete-404');
+    const id = await commentAs('backend', tool.id, 'Текст');
+    await answer(page, id, 'DELETE', 404, { message: 'Не е намерено.' });
+    await page.goto(`/tools/${tool.id}`);
+
+    await commentRows(page).first().getByRole('button', { name: /^Изтрий/ }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Изтрий' }).click();
+
+    await expect(page.getByRole('alertdialog')).toBeHidden();
+    await expect(commentRows(page)).toHaveCount(0);
+    await expect(feedback(page).getByTestId('comments-notice')).toContainText('Коментарът вече не съществува.');
+  });
+});
+
+test.describe('comment edit and delete: nothing outlives the page', () => {
+  test.use({ storageState: authFile('designer') });
+
+  test('an open edit with a draft and an open delete dialog are gone when the page is shown again', async ({
+    page,
+  }) => {
+    const tool = await newTool('comments-draft-edit');
+    const original = 'Мой коментар';
+    await commentAs('designer', tool.id, original);
+    await page.goto(`/tools?search=${encodeURIComponent(tool.name)}`);
+    await page.getByRole('link', { name: new RegExp(tool.name) }).click();
+    await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
+
+    const row = commentRows(page).first();
+    await row.getByRole('button', { name: /^Редактирай/ }).click();
+    await row.getByRole('textbox', { name: 'Редактирай коментара' }).fill('Недовършена редакция');
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tools\?search=/);
+    await page.goForward();
+    await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
+
+    await expect(page.getByRole('textbox', { name: 'Редактирай коментара' })).toHaveCount(0);
+    await expect(commentRows(page).first().getByTestId('comment-body')).toHaveText(original);
+
+    // The delete dialog, left open, is closed too.
+    await commentRows(page).first().getByRole('button', { name: /^Изтрий/ }).click();
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tools\?search=/);
+    await page.goForward();
+    await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(commentRows(page)).toHaveCount(1);
   });
 });

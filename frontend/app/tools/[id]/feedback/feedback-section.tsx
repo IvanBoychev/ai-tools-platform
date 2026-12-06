@@ -52,7 +52,7 @@ export default function FeedbackSection({
         initial={tool.rating}
         isAuthor={tool.creator?.id === viewerId}
       />
-      <CommentsPanel toolId={tool.id} />
+      <CommentsPanel toolId={tool.id} viewerId={viewerId} />
     </section>
   );
 }
