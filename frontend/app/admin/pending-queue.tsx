@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLinkIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
@@ -99,6 +100,19 @@ export default function PendingQueue() {
                   >
                     {tool.name}
                   </Link>
+                  {/* Where the tool points: the owner should see it before deciding. The backend
+                      validates it as http(s). A new tab, and `noopener noreferrer` so the page
+                      cannot reach back and the address of this admin page is not sent along. */}
+                  <a
+                    href={tool.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="focus-ring inline-flex items-start gap-1 break-all text-body-compact text-link hover:underline"
+                  >
+                    {tool.url}
+                    <ExternalLinkIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                    <span className="sr-only">(отваря се в нов раздел)</span>
+                  </a>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-compact text-text-secondary">
                     {tool.creator ? (
                       <>

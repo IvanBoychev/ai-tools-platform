@@ -90,6 +90,13 @@ test.describe('admin: approval queue', () => {
       await expect(row).toContainText('Елена Петрова');
       await expect(row).toContainText('Frontend');
 
+      // The owner sees where the tool points before deciding; an external link, not a bare string.
+      const site = row.getByRole('link', { name: /^https:\/\/example\.com/ });
+      await expect(site).toHaveAttribute('href', 'https://example.com');
+      await expect(site).toHaveAttribute('target', '_blank');
+      await expect(site).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(site).toContainText('(отваря се в нов раздел)');
+
       // The nav badge and the „Чакащи (N)“ link show the same number.
       const badge = page.getByTestId('nav-pending-count');
       await expect(badge).toBeVisible();
