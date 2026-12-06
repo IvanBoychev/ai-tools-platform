@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { ApiClient } from './api';
+import type { RoleValue } from './users';
 
 /** The pages scanned by axe and photographed by the screenshots project. */
 export type PageSpec = {
@@ -41,6 +42,29 @@ export async function deletePageTool(id: number): Promise<void> {
   const api = await ApiClient.as('owner');
   await api.deleteTool(id);
   await api.dispose();
+}
+
+/**
+ * Creates an APPROVED tool written by `author` (a non-owner creates it pending, the owner approves
+ * it through the API). Ratings and comments tests use their own tool like this, so a re-seed or
+ * another test cannot change the numbers they assert. Delete it with `deletePageTool` (the owner
+ * may delete any tool; its ratings and comments go with it).
+ */
+export async function createApprovedTool(
+  kind: string,
+  author: RoleValue = 'frontend',
+): Promise<{ id: number; name: string }> {
+  const name = `E2E smoke ${kind} ${Date.now()}`;
+  const authorApi = await ApiClient.as(author);
+  const id = await authorApi.createTool(name, 'Асистенти за код');
+  await authorApi.dispose();
+
+  const owner = await ApiClient.as('owner');
+  if (author !== 'owner') {
+    await owner.approveTool(id);
+  }
+  await owner.dispose();
+  return { id, name };
 }
 
 /** Opens a page and waits until its heading is visible. */

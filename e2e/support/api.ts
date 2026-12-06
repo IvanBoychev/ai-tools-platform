@@ -128,6 +128,29 @@ export class ApiClient {
     }
   }
 
+  /** Sets this role's rating of a tool (1..5). The tool must be approved and not this role's own. */
+  async rateTool(id: number, rating: number): Promise<void> {
+    const response = await this.context.put(`/api/tools/${id}/rating`, {
+      headers: await this.csrfHeaders(),
+      data: { rating },
+    });
+    if (!response.ok()) {
+      throw new Error(`PUT /api/tools/${id}/rating failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
+  /** Posts a comment as this role. Returns its id. The tool must be approved. */
+  async addComment(toolId: number, body: string): Promise<number> {
+    const response = await this.context.post(`/api/tools/${toolId}/comments`, {
+      headers: await this.csrfHeaders(),
+      data: { body },
+    });
+    if (response.status() !== 201) {
+      throw new Error(`POST /api/tools/${toolId}/comments failed: ${response.status()} ${await response.text()}`);
+    }
+    return ((await response.json()) as { id: number }).id;
+  }
+
   /** Deletes a tool. 404 is fine: it is already gone. */
   async deleteTool(id: number): Promise<void> {
     const response = await this.context.delete(`/api/tools/${id}`, {

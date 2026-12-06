@@ -1,8 +1,35 @@
+import { StarIcon } from "lucide-react";
+
 import { ClickableTile } from "@/components/ui/tile";
 import { RoleTag, StatusTag, Tag } from "@/components/ui/tag";
-import type { ToolListItem } from "@/lib/types";
+import { formatAverage, ratingSpokenText } from "@/lib/feedback";
+import type { RatingSummary, ToolListItem } from "@/lib/types";
 
 const MAX_ROLE_TAGS = 3;
+
+/**
+ * Read-only rating: a filled star + `4,3 (12)`. The number carries the meaning (never the star's
+ * colour), and a screen reader gets the full sentence instead. Nothing at all without ratings, and
+ * for a tool that is not approved the API sends `rating: null`.
+ */
+function RatingLine({ rating }: { rating: RatingSummary | null }) {
+  const spoken = rating ? ratingSpokenText(rating) : null;
+  if (!rating || rating.average === null || spoken === null) {
+    return null;
+  }
+  return (
+    <p
+      data-testid="tool-card-rating"
+      className="flex items-center gap-1 text-helper text-text-secondary"
+    >
+      <StarIcon aria-hidden className="size-4 shrink-0 fill-current" />
+      <span aria-hidden>
+        {formatAverage(rating.average)} ({rating.count})
+      </span>
+      <span className="sr-only">{spoken}</span>
+    </p>
+  );
+}
 
 /**
  * One tool as a clickable tile: the whole tile is the link (no nested interactive elements).
@@ -35,6 +62,7 @@ export default function ToolCard({
         {tool.description}
       </p>
       <div className="mt-auto flex flex-col gap-2 pt-2">
+        <RatingLine rating={tool.rating} />
         {tool.categories.length > 0 && (
           <p className="text-helper text-text-secondary">
             {tool.categories.map((category) => category.name).join(", ")}
