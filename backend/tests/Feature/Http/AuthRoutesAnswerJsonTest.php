@@ -354,7 +354,7 @@ class AuthRoutesAnswerJsonTest extends TestCase
     {
         // Not called by the SPA: the Blade welcome page, the health check, Laravel's local file route
         // and the Boost browser log endpoint (local only).
-        $notSpaRoutes = ['/', 'up', 'storage/{path}', '_boost/browser-logs'];
+        $notSpaRoutes = ['up', 'storage/{path}', '_boost/browser-logs'];
 
         $unclassified = [];
 

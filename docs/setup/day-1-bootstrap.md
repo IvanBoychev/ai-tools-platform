@@ -68,7 +68,7 @@ docker compose exec backend php artisan tinker --execute="Cache::put('ping', 'po
 Expected: `pong`
 
 ## 9. Open in the browser
-- http://localhost:8201 → Laravel welcome page
+- http://localhost:8201 → 404 (the API has no welcome page since Day 5 Stage 5; use `/up` or `/api/...`)
 - http://localhost:8201/up → Laravel health check
 - http://localhost:8200 → Next.js start page
 - Edit `frontend/app/page.tsx` and save. The page should update within a few seconds (hot reload).
