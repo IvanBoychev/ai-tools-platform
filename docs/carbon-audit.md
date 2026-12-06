@@ -10,7 +10,7 @@ Read-only audit of the whole frontend against IBM Carbon guidance, done with the
 
 | Rank | Count | Items |
 |---|---|---|
-| **Must-fix** (accessibility or clear inconsistency) | **7** | M1 focus on filled buttons, M2 focus on hover surfaces, M3 inline links, M4 user menu axe, M5 English 404, M6 login eyebrow, M7 ghost hover contrast |
+| **Must-fix** (accessibility or clear inconsistency) | **7**, **all fixed in Stage 3b-1** (section 11) | M1 focus on filled buttons, M2 focus on hover surfaces, M3 inline links, M4 user menu axe, M5 English 404, M6 login eyebrow, M7 ghost hover contrast |
 | **Should-fix** | **11** | S1 sheet focus, S2 toasts, S3 mono font, S4 type tracking, S5 overlay token, S6 shell hover, S7 heading order, S8 nested tile, S9 error boundary, S10 spacing, S11 record deviations |
 | **Won't-fix** (with reason) | **8** | W1–W8 |
 | Candidates, not verified | 3 | C1, C2, C3 |
@@ -36,13 +36,13 @@ Sizes used below: **S** ≤ 30 min, **M** 1–2 h, **L** > 2 h (including screen
 
 | ID | Where | Carbon / standard | Finding | Change | Size |
 |---|---|---|---|---|---|
-| **M1** | `globals.css:272` (`focus-ring`), `button.tsx:12` | [Button spec: focus = `$focus` + `$focus-inset`](https://carbondesignsystem.com/building-blocks/core/components/button/specifications/#danger-primary-button-interactive-state-color); [Color: focus ≥ 3:1, `$focus-inset`](https://carbondesignsystem.com/building-blocks/foundations/color/overview/#selected); WCAG 1.4.11 | Focus ring #1494D2 on a primary (#0E6FA3) or danger (#DA1E28) fill is **1.62:1 / 1.48:1**, both themes. Screenshot confirms: a faint lighter edge. | Add `--focus-inset` (light #FFFFFF: 5.5 on primary, 5.0 on danger, 3.39 against `--focus`; dark #161616: 3.29 on primary, 3.62 on danger, 5.34 against `--focus`) and draw it inside the ring on `primary`, `danger`, `dangerGhost:hover`. | M |
-| **M2** | `globals.css:46`, `dropdown-menu.tsx:75,97,141,227`, header/nav focus | same | Light `--focus` #1494D2 on `layer-hover` (every focused menu item, hovered ghost/tile) is **2.77:1** (< 3). | Light `--focus` → #0E6FA3 (4.49 on `layer-hover`, 5.0 page, 5.5 layer); dark unchanged (3.4–5.3). It is 2.1:1 on the shell, so add `--focus-on-shell` #FFFFFF (11.55) for header links, user menu trigger, menu button. | M |
-| **M3** | `review-banner.tsx:102`, `tools-browser.tsx:265` | [Link a11y: contrast](https://carbondesignsystem.com/building-blocks/core/components/link/accessibility/#link) *(heading only)*; WCAG 1.4.1 (A) | Links **inside a sentence** have no underline at rest; link vs surrounding text is **1.42:1** (needs 3:1 or an underline). | Underline inline links (`underline underline-offset-2`); standalone links keep underline on hover. | S |
-| **M4** | `user-menu.tsx:27` | axe `aria-hidden-focus` (serious), WCAG 4.1.2 | With the user menu open, axe reports **serious `aria-hidden-focus` ×3** (skip link, `header`, `main`: Radix's modal menu sets `aria-hidden` on them, they stay focusable) + moderate `region`, `landmark-one-main`, `page-has-heading-one`. Same in dark. The existing e2e gate (serious/critical) would fail on it. | `modal={false}` on this `DropdownMenu` (a menu is a non-modal popover); re-scan. | S |
-| **M5** | no `app/not-found.tsx` | [Empty states / error management](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states/); Day 3 copy rules | An unknown URL shows Next's default page: **English** „404 This page could not be found.“, white, unstyled (screenshot), inside a Bulgarian app. | Add `app/not-found.tsx`: `h1` + text + secondary button „Към таблото“, tokens only, Bulgarian; e2e + axe light/dark. | S |
-| **M6** | `login/page.tsx:17` | Day 3 rule "no eyebrow labels above headings" | `<p>AI инструменти</p>` above the „Вход“ `h1` repeats the top-bar brand. | Remove it. | S |
-| **M7** | `globals.css:45` (`--link` light), `button.tsx:20` | WCAG 1.4.3 | `ghost` button hover: `text-link` #0E6FA3 on `layer-hover` #E8E8E8 is **4.49:1** (< 4.5). | Light `--link` #0D6A9B (4.83 on `layer-hover`, 5.91 on layer). | S |
+| **M1** ✔ `16bef80` | `globals.css:272` (`focus-ring`), `button.tsx:12` | [Button spec: focus = `$focus` + `$focus-inset`](https://carbondesignsystem.com/building-blocks/core/components/button/specifications/#danger-primary-button-interactive-state-color); [Color: focus ≥ 3:1, `$focus-inset`](https://carbondesignsystem.com/building-blocks/foundations/color/overview/#selected); WCAG 1.4.11 | Focus ring #1494D2 on a primary (#0E6FA3) or danger (#DA1E28) fill is **1.62:1 / 1.48:1**, both themes. Screenshot confirms: a faint lighter edge. | Add `--focus-inset` (light #FFFFFF: 5.5 on primary, 5.0 on danger, 3.39 against `--focus`; dark #161616: 3.29 on primary, 3.62 on danger, 5.34 against `--focus`) and draw it inside the ring on `primary`, `danger`, `dangerGhost:hover`. | M |
+| **M2** ✔ `30792e3` | `globals.css:46`, `dropdown-menu.tsx:75,97,141,227`, header/nav focus | same | Light `--focus` #1494D2 on `layer-hover` (every focused menu item, hovered ghost/tile) is **2.77:1** (< 3). | Light `--focus` → #0E6FA3 (4.49 on `layer-hover`, 5.0 page, 5.5 layer); dark unchanged (3.4–5.3). It is 2.1:1 on the shell, so add `--focus-on-shell` #FFFFFF (11.55) for header links, user menu trigger, menu button. | M |
+| **M3** ✔ `41fc250` | `review-banner.tsx:102`, `tools-browser.tsx:265` | [Link a11y: contrast](https://carbondesignsystem.com/building-blocks/core/components/link/accessibility/#link) *(heading only)*; WCAG 1.4.1 (A) | Links **inside a sentence** have no underline at rest; link vs surrounding text is **1.42:1** (needs 3:1 or an underline). | Underline inline links (`underline underline-offset-2`); standalone links keep underline on hover. | S |
+| **M4** ✔ `81017e2` | `user-menu.tsx:27` | axe `aria-hidden-focus` (serious), WCAG 4.1.2 | With the user menu open, axe reports **serious `aria-hidden-focus` ×3** (skip link, `header`, `main`: Radix's modal menu sets `aria-hidden` on them, they stay focusable) + moderate `region`, `landmark-one-main`, `page-has-heading-one`. Same in dark. The existing e2e gate (serious/critical) would fail on it. | `modal={false}` on this `DropdownMenu` (a menu is a non-modal popover); re-scan. | S |
+| **M5** ✔ `fd8ad65` | no `app/not-found.tsx` | [Empty states / error management](https://carbondesignsystem.com/building-blocks/core/patterns/empty-states/); Day 3 copy rules | An unknown URL shows Next's default page: **English** „404 This page could not be found.“, white, unstyled (screenshot), inside a Bulgarian app. | Add `app/not-found.tsx`: `h1` + text + secondary button „Към таблото“, tokens only, Bulgarian; e2e + axe light/dark. | S |
+| **M6** ✔ `14fbb1a` | `login/page.tsx:17` | Day 3 rule "no eyebrow labels above headings" | `<p>AI инструменти</p>` above the „Вход“ `h1` repeats the top-bar brand. | Remove it. | S |
+| **M7** ✔ `0082be8` | `globals.css:45` (`--link` light), `button.tsx:20` | WCAG 1.4.3 | `ghost` button hover: `text-link` #0E6FA3 on `layer-hover` #E8E8E8 is **4.49:1** (< 4.5). | Light `--link` #0D6A9B (4.83 on `layer-hover`, 5.91 on layer). | S |
 
 ## 4. Should-fix
 
@@ -51,8 +51,8 @@ Sizes used below: **S** ≤ 30 min, **M** 1–2 h, **L** > 2 h (including screen
 | **S1** | `mobile-nav.tsx:60`, `sheet.tsx:61` | [Modal: focus handling](https://carbondesignsystem.com/building-blocks/core/components/modal/accessibility/#modal) *(TOC only)* | Probe: on open, focus lands on the **theme radio** at the bottom (Radix skips links when choosing the first focusable), not on the first nav link. Esc returns focus to „Меню“ correctly. | `onOpenAutoFocus` → focus the first nav link (or the close button). | S |
 | **S2** | `sonner.tsx:18`, `review-actions.tsx:142`, `settings-form.tsx:87`, `users-list.tsx:132`, `recovery-codes.tsx:49` | [Notification: toast](https://carbondesignsystem.com/building-blocks/core/components/notification/guidelines/#notification) *(placement/dismissal bodies not returned: verify by hand)* | Probe: live region exists (`polite`) but its name is English „Notifications alt+T“; no close button; auto-dismiss ≈ 4.3 s, also for the error toast that carries an instruction („Маркирай кодовете…“); position bottom-right; 3 toasts lack the final period the copy rules use. | `containerAriaLabel="Известия"`; `closeButton`; error toasts with `duration: Infinity`; add the periods; check placement against Carbon by hand. | S |
 | **S3** | `globals.css:331-345`, `tool-form.tsx:392,407`, `recovery-codes.tsx:84`, `enable-two-factor.tsx:130` | [Typography: mono font stack](https://carbondesignsystem.com/building-blocks/foundations/typography/overview/#typography) *(TOC only)* | Markdown `code`/`pre` have **no monospace** (render in Plex Sans); `font-mono` elsewhere is the system stack, not Plex Mono. | `next/font` IBM Plex Mono 400, `--font-mono`, use in `.markdown code/pre` and `font-mono`. | M |
-| **S4** | `globals.css:239-257` | Type tokens *(unverified: MCP returned no table)* | No letter-spacing on the small styles (Carbon productive: 0.16 px at 14 px, 0.32 px at 12 px); our `heading-0N` numbering is shifted against Carbon's (see 6). | Add `--text-*--letter-spacing` for helper/body-compact; comment the mapping. Verify values first. | S |
-| **S5** | `dialog.tsx:42`, `alert-dialog.tsx:44`, `sheet.tsx:40` | [Modal color: page overlay `$overlay`](https://carbondesignsystem.com/building-blocks/core/components/modal/specifications/#color) | `bg-black/50` is a palette colour outside `globals.css` (breaks the "semantic tokens only" rule); same value in both themes. | `--overlay` token, both themes (Carbon `$overlay` values *(unverified)*). | S |
+| **S4** | `globals.css:239-257` | Type tokens *(unverified: MCP returned no table)* | No letter-spacing on the small styles (Carbon productive: 0.16 px at 14 px, 0.32 px at 12 px); our `heading-0N` numbering is shifted against Carbon's (see 6). | Add `--text-*--letter-spacing` for helper/body-compact; comment the mapping. **Values now verified** (Stage 3b-1): body-compact-01 0.16 px, helper-text-01 0.32 px; still to do in 3b-2. | S |
+| **S5** | `dialog.tsx:42`, `alert-dialog.tsx:44`, `sheet.tsx:40` | [Modal color: page overlay `$overlay`](https://carbondesignsystem.com/building-blocks/core/components/modal/specifications/#color) | `bg-black/50` is a palette colour outside `globals.css` (breaks the "semantic tokens only" rule); same value in both themes. | `--overlay` token, both themes (Carbon `$overlay` = rgba(0,0,0,0.6), **verified** in Stage 3b-1; still to do in 3b-2). | S |
 | **S6** | `user-menu.tsx:28`, `mobile-nav.tsx:55`, `main-nav.tsx:36` | UI shell header hover *(TOC only)* | Shell hover uses `layer-hover` at 10 %: effective tint ≈ 1.29:1 (light) and **≈ 1.01:1 (dark)** on a shell that is the same in both themes; nav links change only text colour. | `--shell-hover` token (translucent white), use on all shell hovers. | S |
 | **S7** | `tool-card.tsx:20` | WCAG 1.3.1 / axe `heading-order` | `/tools`: `h1` then card titles as `h3` (no `h2`). `/dashboard` and `/profile` are fine. Not scanned by the e2e axe (no best-practice tag). | `headingLevel` prop on `ToolCard`; `/tools` uses `h2`. | S |
 | **S8** | `recovery-codes.tsx:81` inside `security-view.tsx:200` | Layering model (own rule: nested = `layer-2`) | `Tile` (`layer`) inside `Tile` (`layer`): no layer step, no visible boundary. By code, not by screenshot. | `bg-layer-2` on the inner tile. | S |
@@ -161,13 +161,13 @@ Sources: Carbon page links as noted. Where the MCP returned only headings, the r
 
 | # | Items | Size | Verify | Suggest |
 |---|---|---|---|---|
-| 1 | **M3** underline inline links | S | review the 2 spots; e2e `tools.spec` empty-state hint unchanged | Today |
-| 2 | **M6** remove login eyebrow | S | login screenshots (4) | Today |
-| 3 | **M4** `modal={false}` on the user menu + **T1** promote the probe to `e2e/tests/a11y-overlays.spec.ts`: axe on user menu, sheet, category / password / confirm / delete dialogs, toast, edit page, light + dark (no new logins) | S + M | the new spec | Today |
-| 4 | **M7** darker light `--link` | S | ghost hover; all screenshots reviewed one by one | Today |
-| 5 | **M1** `--focus-inset` on filled buttons | M | focus screenshots of primary/danger in both themes; axe | Today |
-| 6 | **M2** light `--focus` + `--focus-on-shell` | M | menu item, header, ghost hover; screenshot diffs reviewed, not blanket-updated | Today |
-| 7 | **M5** `not-found.tsx` (+ e2e, axe light/dark) | S | new e2e | Today |
+| 1 | **M3** underline inline links | S | review the 2 spots; e2e `tools.spec` empty-state hint unchanged | **Done** `41fc250` |
+| 2 | **M6** remove login eyebrow | S | login screenshots (4) | **Done** `14fbb1a` |
+| 3 | **M4** `modal={false}` on the user menu + **T1** promote the probe to `e2e/tests/a11y-overlays.spec.ts`: axe on user menu, sheet, category / password / confirm / delete dialogs, toast, edit page, light + dark (no new logins) | S + M | the new spec | **Done** `81017e2` |
+| 4 | **M7** darker light `--link` | S | ghost hover; all screenshots reviewed one by one | **Done** `0082be8` |
+| 5 | **M1** `--focus-inset` on filled buttons | M | focus screenshots of primary/danger in both themes; axe | **Done** `16bef80` |
+| 6 | **M2** light `--focus` + `--focus-on-shell` | M | menu item, header, ghost hover; screenshot diffs reviewed, not blanket-updated | **Done** `30792e3` |
+| 7 | **M5** `not-found.tsx` (+ e2e, axe light/dark) | S | new e2e | **Done** `fd8ad65` |
 | 8 | **S1** sheet initial focus; **S2** toasts; **S7** heading order; **S8** nested tile; **S10** spacing | 5 × S | probe/e2e per item | Today |
 | 9 | **S5** `--overlay` token; **S6** `--shell-hover` token | 2 × S | screenshots (dialogs, header) | Today |
 | 10 | **S11** decisions entry; CLAUDE.md lines from section 8 | S | n/a | Today |
@@ -177,3 +177,78 @@ Sources: Carbon page links as noted. Where the MCP returned only headings, the r
 | 14 | **C1**, **C2** | S each | screen reader / visual check first | Backlog |
 
 Rough total: must-fix ≈ 4–5 h, cheap should-fix ≈ 2–3 h, S3 + S9 ≈ 2–3 h more.
+
+## 11. Stage 3b-1 results (must-fix, rows 1–7)
+
+Date 2026-12-06, branch `feat/day-5-finalization`, baseline: 84/84 green before the audit; screenshots of the 12 pages × 2 widths × 2 themes captured before the first change and diffed after every commit. Stage 3b-2 (should-fix, rows 8–14) is a separate session and was **not started**.
+
+**Carbon values verified** (they were *(unverified)* in 3a): `$focus-inset` #ffffff (light), body-compact-01 letter-spacing 0.16 px, helper-text-01 0.32 px, `$overlay` rgba(0,0,0,0.6). Only the first one is used in 3b-1 (M1). The dark `--focus-inset` stays #161616 as measured in 3a (Carbon's dark value was not verified).
+
+### 11.1 Commits
+
+| Row | Item | Commit | Change | Verified by |
+|---|---|---|---|---|
+| 1 | M3 | `41fc250` | The two links inside a sentence (`review-banner.tsx`, `tools-browser.tsx`) are underlined at rest (`underline underline-offset-2`). | `tools.spec` + `status-visibility.spec` 14/14; screenshots unchanged (these views are not in the set) |
+| 2 | M6 | `14fbb1a` | Login eyebrow `<p>` and its wrapper removed. | `auth.spec` + login axe 19/19; 4 login screenshots reviewed |
+| 3 | M4 + T1 | `81017e2` | `<DropdownMenu modal={false}>` in `user-menu.tsx`. New `e2e/tests/a11y-overlays.spec.ts` (+ README line). | the new spec, before and after (11.3); `navigation.spec`; e2e typecheck |
+| 4 | M7 | `0082be8` | Light `--link` #0e6fa3 → #0d6a9b. | contrast re-measured; axe 49/49; 12 light screenshots reviewed one by one |
+| 5 | M1 | `16bef80` | Token `--focus-inset` (light #fff, dark #161616), utility `focus-inset` (1 px inset line inside the ring), used by `primary`, `danger`, and `dangerGhost` on hover. | focus probe, zoomed, light + dark; axe 49/49; screenshots at rest unchanged |
+| 6 | M2 | `30792e3` | Light `--focus` → #0e6fa3; token `--focus-on-shell` #fff; `<header>` re-points `--focus` to it. | contrast re-measured; header/menu/tile/mobile probe screenshots, light + dark; navigation + axe 55/55 |
+| 7 | M5 | `fd8ad65` | `app/not-found.tsx` (Bulgarian, Server Component, secondary button „Към таблото“), `e2e/tests/not-found.spec.ts`. | the spec (light, dark, status 404); lint; typecheck; 4 screenshots reviewed |
+
+### 11.2 Contrast, before → after (same script, same `Lum`/`CR` functions as 3a)
+
+| Pair | Before | After | Need |
+|---|---|---|---|
+| **M7** light link on `layer-hover` (ghost hover) | 4.49 ✗ | **4.83** ✓ | 4.5 |
+| M7 light link on `layer` / page | 5.50 / 5.00 | 5.91 / 5.38 | 4.5 |
+| **M1** focus ring vs primary fill, light | 1.62 ✗ | 1.00 (ring = fill, see note 1) | 3 |
+| M1 focus ring vs danger fill, light | 1.48 ✗ | 1.10 (see note 1) | 3 |
+| M1 focus ring vs primary / danger fill, dark | 1.62 / 1.48 ✗ | 1.62 / 1.48 (unchanged) | 3 |
+| M1 **inset** vs primary / danger fill, light | n/a | **5.50 / 5.00** ✓ | 3 |
+| M1 **inset** vs primary / danger fill, dark | n/a | **3.29 / 3.62** ✓ | 3 |
+| M1 inset vs the ring, light / dark | n/a | 5.50 / 5.34 ✓ | 3 |
+| M1 inset vs hover fills (primary / danger), light | n/a | 7.46 / 5.95 ✓ | 3 |
+| M1 inset vs hover fills (primary / danger), dark | n/a | **2.43 ✗** / 3.04 ✓ (see note 2) | 3 |
+| **M2** light focus on `layer-hover` | 2.77 ✗ | **4.49** ✓ | 3 |
+| M2 light focus on `layer` / page / field | 3.39 / 3.08 / 3.08 | 5.50 / 5.00 / 5.00 | 3 |
+| M2 dark focus on `layer-hover` / `layer` / page / field | 3.73 / 4.47 / 5.34 / 3.41 | unchanged | 3 |
+| M2 focus on the shell (the header used the light focus) | 3.41 | **11.55** (`--focus-on-shell`; the new light focus would be 2.10) | 3 |
+
+1. **Light ring = primary fill.** The ring was 1.62:1 against the fill and is now the same colour, so on a filled button the *indicator is the white inset line* (5.5 on primary, 5.0 on danger), as in Carbon where `$focus` and the primary fill are the same blue. The ring still reads on every neutral surface (above). Verified on zoomed screenshots.
+2. **New finding, not fixed: dark inset vs primary hover fill is 2.43:1** (below 3). It only applies while a keyboard-focused primary button is also under the mouse in dark mode; the ring itself is 5.34 against the inset. Per the instructions the dark inset stays #161616. No other dark grey helps (measured on the hover fill: #262626 2.03, #393939 1.55, #161616 2.43); only a **white** inset would pass everywhere in dark (7.46 on the hover fill, 5.5 on the fill, 3.39 against the ring), and that is not the value the audit measured for Carbon. Decide in 3b-2 or accept it as a known limit.
+
+### 11.3 T1: the overlay spec before and after M4
+
+`a11y-overlays.spec.ts`, 14 tests (7 overlays × light/dark), stored owner session, no new logins, nothing destructive confirmed.
+
+- **Before** `modal={false}`: 12 passed, **2 failed**: `user menu` in light **and** dark, `aria-hidden-focus` (serious): the skip link (`.focus:not-sr-only`), `header` and `#main`.
+- **After:** 14/14 passed. Esc still returns focus to the trigger, an outside click still closes the menu (throwaway probe). Tab does nothing in a Radix menu, modal or not (`react-menu` `index.mjs:342`), so that is not a change.
+- The first version of the spec also failed once on `Animation.finished` rejecting for a toast; `settle` now ignores a cancelled animation.
+
+### 11.4 Screenshots: which changed and why
+
+Method: 48 pages (12 × 375/1280 × light/dark) before the first change, re-captured after every commit and compared pixel by pixel (changed pixels + bounding box, the header clock ignored). Boxes that are not obviously noise were opened with a red overlay of the changed pixels on the new screenshot, one file at a time. **Nothing was blanket-updated** (the screenshots are not committed: `e2e/screenshots/` is ignored).
+
+| After commit | Changed | Why | Not changed |
+|---|---|---|---|
+| M3 | none | the two links are in views outside the set | all 48 |
+| M6 | `login-{375,1280}-{light,dark}` (4) | the eyebrow is gone; heading, tile and form move up **26 px** (18 px line + 8 px gap); reviewed each, nothing else moved | the other 44 |
+| M7 | **12 light** shots: `dashboard`, `tool-detail`, `tool-new`, `security`, `admin-pending`, `admin-tools` × 375/1280 | link-coloured text is darker: section links, back link, category link, „Нова категория“, „Към профила“, queue names and URLs, admin-table names; the red overlay sat on link text only in all 12 | all dark shots (dark `--link` unchanged), `profile`, `tools`, `login`, `admin-audit`, `admin-settings` |
+| M1 | none | focus is not on screen when a page is photographed | all 48 |
+| M2 | none | same | all 48 |
+| M5 | none (the page is new and is not in `PAGES`; 4 one-off shots reviewed, one bug found, see 11.5) | | all 48 |
+
+**Noise that is not a change** (identified every time, never counted): the header clock; the test tool's name `E2E smoke screenshots <Date.now()>` (digits differ per run) on `dashboard`, `profile`, `tools`, `admin-tools`, `tool-detail`; and the `admin-audit` pages, whose rows grow and carry times with every e2e run (so their height and pixels differ).
+
+### 11.5 Notes
+
+- **Header override proved, not assumed.** `focus-ring` draws `outline: 2px solid var(--focus)` straight from the raw property (it reads neither `--color-focus` from `@theme inline` nor `--ring`), so `[--focus:var(--focus-on-shell)]` on `<header>` reaches it. Screenshots of the brand link, a nav link, the user-menu trigger and the mobile menu button show a white ring in light **and** dark; the user-menu items (portalled out of the header) keep the normal ring (dark blue in light, #1494d2 in dark).
+- **M5 screenshot review found a real bug that axe cannot see:** `buttonVariants()` on a plain `Link` lost its border (base `border-transparent` beat the variant's `border-border-strong`); `Button` avoids this with `cn()` (tailwind-merge). `not-found.tsx` uses `cn(buttonVariants(...))`. Rule for later: `buttonVariants` outside `Button` goes through `cn()`.
+- The e2e checks the **404 status** of the unknown URL: the Next docs warn that after streaming has started the status can stay 200; here it is 404.
+- Still open from the audit: everything in section 4 (S1–S11) and the candidates C1–C3 (rows 8–14 of the fix list) → Stage 3b-2.
+
+### 11.6 Checks
+
+- `docker compose exec frontend npm run lint`: clean. `npm run typecheck` (frontend, `next typegen && tsc --noEmit`): clean. `e2e` `npm run typecheck`: clean.
+- Full Playwright suite (once, at the end, via the `test-runner` agent): **101 passed, 0 failed, 0 skipped, 0 flaky** (4.9 min; `setup`, `chromium`, `policy`). That is the 84 of the baseline + 14 overlay tests (`a11y-overlays.spec.ts`) + 3 not-found tests (`not-found.spec.ts`). No backend tests: frontend-only stage.
