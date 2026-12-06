@@ -19,7 +19,11 @@ export default function Header() {
   const authenticated = status === "authenticated";
 
   return (
-    <header className="h-12 bg-shell text-text-on-color">
+    // `--focus` is re-pointed for everything inside the top bar: `focus-ring` draws
+    // `outline: 2px solid var(--focus)`, resolved on each element, so the brand link, the nav
+    // links, the user-menu trigger and the mobile menu button get a white ring on the dark shell.
+    // The user menu and the sheet are portalled out of <header> and keep the normal ring.
+    <header className="h-12 bg-shell text-text-on-color [--focus:var(--focus-on-shell)]">
       {/* It reads usePathname() (to refresh the badge on every route change), which needs Suspense under cacheComponents; it renders nothing, so there is no fallback. */}
       <Suspense fallback={null}>
         <PendingCountSync />
