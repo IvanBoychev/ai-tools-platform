@@ -52,6 +52,7 @@ docker compose exec backend php artisan tinker --execute 'App\Models\Tool::where
 ## Accessibility, role navigation, theme (Day 3 Stage 5)
 
 - `tests/a11y.spec.ts`: axe (`@axe-core/playwright`, WCAG 2.0/2.1/2.2 A + AA) on login, dashboard, tools list, tool detail, new-tool form, profile, profile/security, users, and the four admin pages (Day 4 Stage 4), each in **light and dark**, plus the login **challenge step** (Day 4). Fails on `serious` and `critical`; the full violation list is attached to every report.
+- `tests/a11y-overlays.spec.ts`: the same axe gate with something **open over the page** (Carbon audit T1, Day 5 Stage 3b): user menu, mobile sheet (375 px), category dialog, confirm and delete alertdialogs, the password dialog (a 423 is forced with `page.route`), the toast, and the edit form, each in **light and dark**. It uses the stored owner session only (no new logins) and never confirms a destructive dialog.
 - **Dark mode is emulated**, not clicked: `page.emulateMedia({ colorScheme })` before `goto`, while the app theme stays "System". Each scan first asserts `<html data-theme>` equals the scheme (`support/theme.ts`).
 - `tests/navigation.spec.ts`: owner sees „Потребители“; `frontend` does not and `/users` shows the 403 view; the theme choice persists after reload; short viewports (200 % zoom): at 375×480 the mobile sheet scrolls so „Тъмна“ and „Изход“ are reachable, and at 1280×300 the user menu scrolls to „Изход“. The sheet test logs in fresh as `designer` because „Изход“ ends the session on the server.
 

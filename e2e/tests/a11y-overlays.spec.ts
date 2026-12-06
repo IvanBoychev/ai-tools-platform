@@ -1,0 +1,144 @@
+import { allowErrors, expect, test } from '../support/fixtures';
+import { checkA11y } from '../support/a11y';
+import { createPageTool, deletePageTool } from '../support/pages';
+import { emulateScheme, expectTheme, type Scheme } from '../support/theme';
+import { authFile } from '../support/users';
+
+// Axe on everything that opens OVER a page: the user menu, the mobile sheet, every kind of dialog,
+// a toast and the edit form (Carbon audit, T1). The pages themselves are scanned in a11y.spec.ts;
+// this file scans the page WITH the overlay open, because that is where the page behind it can break
+// (Radix hides it with `aria-hidden`, which is a serious violation while something in it is still
+// focusable). Same gate as a11y.spec.ts: serious + critical, light and dark.
+//
+// No new logins: every test uses the stored owner session (`owner.json`). Test data goes through the
+// API with that role, and each test removes its own data.
+const SCHEMES: Scheme[] = ['light', 'dark'];
+
+/**
+ * Dialogs and the sheet fade in (240 ms): axe would measure half-blended colours. `finished`
+ * rejects when an animation is cancelled (a toast leaving, a dialog unmounting), which is fine here.
+ */
+const settle = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+  );
+
+async function open(
+  page: import('@playwright/test').Page,
+  scheme: Scheme,
+  url: string,
+  heading: string | RegExp,
+): Promise<void> {
+  await emulateScheme(page, scheme);
+  await page.goto(url);
+  await page.getByRole('heading', { level: 1, name: heading }).waitFor({ state: 'visible' });
+  await page.waitForLoadState('networkidle');
+  await expectTheme(page, scheme);
+}
+
+for (const scheme of SCHEMES) {
+  test.describe(`accessibility with an overlay open / ${scheme}`, () => {
+    test.use({ storageState: authFile('owner'), expectedConsoleErrors: allowErrors() });
+
+    test('user menu', async ({ page }, testInfo) => {
+      await open(page, scheme, '/dashboard', /Здравей/);
+      await page.getByRole('button', { name: /Иван Иванов/ }).click();
+      await expect(page.getByRole('menu')).toBeVisible();
+      await settle(page);
+      await checkA11y(page, testInfo);
+    });
+
+    test.describe('mobile sheet (375 px)', () => {
+      test.use({ viewport: { width: 375, height: 812 } });
+
+      test('menu sheet', async ({ page }, testInfo) => {
+        await open(page, scheme, '/dashboard', /Здравей/);
+        await page.getByRole('button', { name: 'Меню' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await settle(page);
+        await checkA11y(page, testInfo);
+      });
+    });
+
+    test('new category dialog', async ({ page }, testInfo) => {
+      await open(page, scheme, '/tools/new', 'Нов инструмент');
+      await page.getByRole('button', { name: /Нова категория/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Нова категория' })).toBeVisible();
+      await settle(page);
+      await checkA11y(page, testInfo);
+    });
+
+    test('confirm-action alertdialog (new recovery codes)', async ({ page }, testInfo) => {
+      await open(page, scheme, '/profile/security', 'Сигурност');
+      await page.getByRole('button', { name: 'Нови кодове за възстановяване' }).click();
+      await expect(page.getByRole('alertdialog')).toBeVisible();
+      await settle(page);
+      await checkA11y(page, testInfo);
+      // Never confirmed: that would replace the owner's recovery codes.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('alertdialog')).toBeHidden();
+    });
+
+    test.describe('password dialog (forced 423)', () => {
+      // The 423 is provoked on purpose; Chromium logs every failed request as a console error.
+      test.use({ expectedConsoleErrors: allowErrors(/status of 423.*\/api\/admin\/settings:\d/) });
+
+      test('password dialog', async ({ page }, testInfo) => {
+        await page.route('**/api/admin/settings', async (route) => {
+          if (route.request().method() === 'PUT') {
+            await route.fulfill({
+              status: 423,
+              contentType: 'application/json',
+              body: JSON.stringify({ message: 'Потвърди паролата си, за да продължиш.' }),
+            });
+            return;
+          }
+          await route.continue();
+        });
+        await open(page, scheme, '/admin/settings', 'Настройки');
+        await page.getByRole('radio', { name: /Всички потребители/ }).check();
+        await page.getByRole('button', { name: 'Запази' }).click();
+        await expect(page.getByRole('dialog', { name: 'Потвърди паролата' })).toBeVisible();
+        await settle(page);
+        await checkA11y(page, testInfo);
+      });
+    });
+
+    test.describe('prepared tool', () => {
+      let tool: { id: number; name: string };
+
+      test.beforeAll(async () => {
+        tool = await createPageTool('a11y-overlay-edit');
+      });
+      test.afterAll(async () => {
+        await deletePageTool(tool.id);
+      });
+
+      test('edit page', async ({ page }, testInfo) => {
+        await open(page, scheme, `/tools/${tool.id}/edit`, 'Редакция на инструмент');
+        await checkA11y(page, testInfo);
+      });
+    });
+
+    test('delete alertdialog, then the toast', async ({ page }, testInfo) => {
+      // Its own tool: the test deletes it through the UI.
+      const tool = await createPageTool('a11y-overlay-delete');
+      try {
+        await open(page, scheme, `/tools/${tool.id}`, tool.name);
+        await page.getByRole('button', { name: 'Изтрий' }).click();
+        const dialog = page.getByRole('alertdialog');
+        await expect(dialog).toBeVisible();
+        await settle(page);
+        await checkA11y(page, testInfo);
+
+        await dialog.getByRole('button', { name: 'Изтрий' }).click();
+        await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+        await settle(page);
+        await checkA11y(page, testInfo);
+      } finally {
+        // Normally gone already; the call is a no-op for a deleted tool.
+        await deletePageTool(tool.id).catch(() => undefined);
+      }
+    });
+  });
+}
