@@ -50,6 +50,19 @@ export default function LoginForm() {
     }
   }, [status, user, router]);
 
+  // Cache Components keeps /login alive, hidden, with its state, and cleans effects up when it is
+  // hidden. Leaving the page drops what it holds for a person: the typed email, the 2FA-reset alert
+  // and an open challenge step, so a guest who comes back (or the next person on a shared computer)
+  // starts with an empty form. Nothing else is kept: the password never was.
+  useEffect(() => {
+    return () => {
+      setStep("credentials");
+      setFocus(null);
+      setEmail("");
+      setError(null);
+    };
+  }, []);
+
   /** Both steps end here: read the user, reset this (possibly kept-alive) page, move on. */
   async function finishLogin(form: HTMLFormElement | null) {
     const current = await refresh();

@@ -7,6 +7,8 @@ use App\Http\Middleware\ForceJsonResponse;
 use App\Models\User;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -32,12 +34,15 @@ class AuthRoutesAnswerJsonTest extends TestCase
     private const ORIGIN = 'http://localhost:8200';
 
     /**
-     * @return array<string, array{string|null}>
+     * @return array<string, array{string}>
      */
     public static function nonJsonAccepts(): array
     {
         return [
-            'no Accept header' => [null],
+            // `call()` builds the request with Symfony's `Request::create()`, which fills in a browser's
+            // Accept when none is given, so "no header" cannot be sent here: an empty one is the nearest.
+            // A request with no Accept header at all is tested on the middleware itself (below).
+            'an empty Accept header' => [''],
             'a browser' => ['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'],
             'curl' => ['*/*'],
         ];
@@ -228,6 +233,8 @@ class AuthRoutesAnswerJsonTest extends TestCase
     {
         $owner = User::factory()->withRole(Role::Owner)->create();
         $target = User::factory()->withRole(Role::Qa)->withTwoFactor()->create();
+        // `asSpa()` only configures Sanctum's stateful domain here; its Referer header is lost in `call()`
+        // (see below), so the walk sends the Referer itself.
         $this->asSpa()->actingAs($owner);
 
         $checked = [];
@@ -273,6 +280,41 @@ class AuthRoutesAnswerJsonTest extends TestCase
         $this->app['env'] = 'local';
 
         $this->assertAnswer($this->send('POST', '/login', $accept, ['email' => 'a@b.test', 'password' => 'x']), 419, 'login without a CSRF token');
+    }
+
+    // --- the middleware itself ------------------------------------------------------------------------------------
+
+    public function test_a_request_with_no_accept_header_at_all_is_forced_to_json(): void
+    {
+        $request = Request::create('/login', 'POST');
+        $request->headers->remove('Accept');
+        $this->assertFalse($request->headers->has('Accept'), 'the request really has no Accept header');
+
+        $this->assertSame('application/json', $this->acceptSeenByTheApp($request));
+    }
+
+    public function test_a_json_request_and_a_path_the_spa_does_not_call_are_left_alone(): void
+    {
+        $json = Request::create('/login', 'POST', server: ['HTTP_ACCEPT' => 'application/json, text/plain']);
+        $this->assertSame('application/json, text/plain', $this->acceptSeenByTheApp($json));
+
+        $welcomePage = Request::create('/', 'GET');
+        $browserAccept = $welcomePage->headers->get('Accept');
+        $this->assertSame($browserAccept, $this->acceptSeenByTheApp($welcomePage));
+    }
+
+    /** The `Accept` header the application sees after `ForceJsonResponse` ran. */
+    private function acceptSeenByTheApp(Request $request): ?string
+    {
+        $seen = null;
+
+        (new ForceJsonResponse)->handle($request, function (Request $passed) use (&$seen) {
+            $seen = $passed->headers->get('Accept');
+
+            return new Response;
+        });
+
+        return $seen;
     }
 
     // --- CORS is the same for a non-JSON request ------------------------------------------------------------
