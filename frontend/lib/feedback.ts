@@ -82,17 +82,3 @@ export function relativeTime(value: string, nowMs: number): string {
   }
   return formatDate(value);
 }
-
-/** The first error text of a field in a 422 body, if any. */
-export function firstError(
-  errors: Record<string, string[]>,
-  ...fields: string[]
-): string | null {
-  for (const field of fields) {
-    const text = errors[field]?.[0];
-    if (text) {
-      return text;
-    }
-  }
-  return null;
-}

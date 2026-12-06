@@ -29,7 +29,6 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={{ top: 56, right: 16, left: 16 }}
       closeButton
       containerAriaLabel="Известия"
-      className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4 text-success" aria-hidden />,
         info: <InfoIcon className="size-4" aria-hidden />,
