@@ -228,12 +228,8 @@ class ToolVisibilityTest extends TestCase
 
         $hiddenResponse->assertNotFound();
         $missingResponse->assertNotFound();
-        // Only the id the client sent itself may differ.
-        $this->assertSame(
-            str_replace((string) $missingId, '#', (string) $missingResponse->json('message')),
-            str_replace((string) $hidden->id, '#', (string) $hiddenResponse->json('message')),
-        );
-        $this->assertSame(array_keys($missingResponse->json()), array_keys($hiddenResponse->json()));
+        // Byte for byte: the message no longer repeats the id (or the model class) the client sent.
+        $this->assertSame($missingResponse->getContent(), $hiddenResponse->getContent());
     }
 
     public function test_category_counts_include_approved_tools_only_and_are_the_same_for_everyone(): void

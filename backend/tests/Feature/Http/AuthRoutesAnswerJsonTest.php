@@ -4,8 +4,8 @@ namespace Tests\Feature\Http;
 
 use App\Enums\Role;
 use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\RequirePassword;
 use App\Models\User;
-use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -255,7 +255,7 @@ class AuthRoutesAnswerJsonTest extends TestCase
                 $response = $this->send($method, $uri, $accept, [], ['HTTP_REFERER' => self::ORIGIN.'/']);
 
                 $this->assertAnswer($response, 423, "{$method} {$uri}")
-                    ->assertExactJson(['message' => 'Password confirmation required.']);
+                    ->assertExactJson(['message' => 'Потвърди паролата си, за да продължиш.']);
                 $checked[] = "{$method} {$uri}";
             }
         }

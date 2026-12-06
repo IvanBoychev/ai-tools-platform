@@ -42,7 +42,7 @@ class PasswordConfirmationTest extends TestCase
 
         $this->actingAs($user)->json($method, $uri)
             ->assertStatus(423)
-            ->assertJson(['message' => 'Password confirmation required.']);
+            ->assertExactJson(['message' => 'Потвърди паролата си, за да продължиш.']);
 
         $this->assertSame($before, $this->twoFactorStateOf($user));
     }

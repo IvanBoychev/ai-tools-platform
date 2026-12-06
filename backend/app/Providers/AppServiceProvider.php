@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\RequirePassword;
 use App\Listeners\AuditAuthEvents;
 use App\Models\Tool;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Event;
@@ -20,7 +23,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Same wiring as the framework's own binding (`AuthServiceProvider`), for our subclass:
+        // without it the container would build it with the default timeout of 3 hours instead of
+        // `auth.password_timeout` (15 minutes). `PasswordConfirmationTest` pins the 15 minutes.
+        $this->app->bind(RequirePassword::class, fn ($app) => new RequirePassword(
+            $app[ResponseFactory::class],
+            $app[UrlGenerator::class],
+            $app['config']->get('auth.password_timeout'),
+        ));
     }
 
     /**

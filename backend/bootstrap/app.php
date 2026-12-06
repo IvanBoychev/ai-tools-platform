@@ -3,12 +3,20 @@
 use App\Http\Middleware\EnsureTwoFactorWhenRequired;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\ForceJsonResponse;
+use App\Http\Middleware\RequirePassword;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\TokenMismatchException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -33,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
             'two-factor.required' => EnsureTwoFactorWhenRequired::class,
+            // Our subclass: the 423 body in Bulgarian. Fortify's routes use this alias too.
+            'password.confirm' => RequirePassword::class,
         ]);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureUserHasRole::class);
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureTwoFactorWhenRequired::class);
@@ -47,6 +57,45 @@ return Application::configure(basePath: dirname(__DIR__))
         $wantsJson = fn (Request $request): bool => $request->is('api/*') || $request->expectsJson();
 
         $exceptions->shouldRenderJsonWhen($wantsJson);
+
+        // The framework's English bodies, in Bulgarian (Day 5 Stage 2b, item 3). JSON requests only; the
+        // frontend reacts to the status (and `code`), never to this text. Each callback returns null
+        // for anything it does not own, so the default answer (and any message of our own) stays.
+        //
+        // 403 from a policy that says no without a message of its own ("This action is unauthorized.").
+        // A policy that denies with a message (`Response::deny('…')`) keeps it.
+        $exceptions->render(function (AccessDeniedHttpException $e, Request $request) use ($wantsJson) {
+            $denied = $e->getPrevious();
+
+            if (! $wantsJson($request) || ! $denied instanceof AuthorizationException || $denied->response()?->message() !== null) {
+                return null;
+            }
+
+            return response()->json(['message' => 'Нямаш права за това действие.'], 403);
+        });
+
+        // 404 from route model binding. The framework's text names the model class and the id, also with
+        // APP_DEBUG=false. A hidden tool and a missing id must stay byte-identical (Day 4): one fixed message.
+        $exceptions->render(function (NotFoundHttpException $e, Request $request) use ($wantsJson) {
+            if (! $wantsJson($request) || ! $e->getPrevious() instanceof ModelNotFoundException) {
+                return null;
+            }
+
+            return response()->json(['message' => 'Не е намерено.'], 404);
+        });
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) use ($wantsJson) {
+            return $wantsJson($request) ? response()->json(['message' => 'Не си влязъл в профила си.'], 401) : null;
+        });
+
+        // 419: the CSRF token (or the session behind it) is stale. The frontend retries once on its own.
+        $exceptions->render(function (HttpException $e, Request $request) use ($wantsJson) {
+            if (! $wantsJson($request) || ! $e->getPrevious() instanceof TokenMismatchException) {
+                return null;
+            }
+
+            return response()->json(['message' => 'Сесията изтече. Презареди страницата.'], 419);
+        });
 
         // Every rate limit (login, 2FA challenge, password confirmation, admin) answers in Bulgarian,
         // with the `Retry-After` and `X-RateLimit-*` headers the limiter set.
