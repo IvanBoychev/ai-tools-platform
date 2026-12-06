@@ -81,7 +81,8 @@ export default function RecoveryCodes({
         </p>
       </div>
 
-      <Tile className="p-6">
+      {/* Sits inside the security tile (`layer`), so it takes the next step: `layer-2`. */}
+      <Tile className="bg-layer-2 p-6">
         <ul
           aria-label="Кодове за възстановяване"
           className="grid gap-x-8 gap-y-2 font-mono text-body sm:grid-cols-2"
