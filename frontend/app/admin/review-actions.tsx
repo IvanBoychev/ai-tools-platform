@@ -139,9 +139,9 @@ export function useToolReview(onChanged: () => void) {
     notice,
     error,
     approve: (tool: ReviewTarget) =>
-      send(tool, "approve", {}, "Инструментът е одобрен"),
+      send(tool, "approve", {}, "Инструментът е одобрен."),
     reject: (tool: ReviewTarget, reason: string) =>
-      send(tool, "reject", { reason }, "Инструментът е отказан"),
+      send(tool, "reject", { reason }, "Инструментът е отказан."),
   };
 }
 

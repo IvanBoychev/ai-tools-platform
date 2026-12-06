@@ -313,6 +313,37 @@ body {
   }
 }
 
+/* Toast close button (Sonner draws a small round button hanging off the corner, shown on hover
+   only). Ours: a 32 px square ghost button inside the top right corner, always visible, with the
+   normal focus ring. The extra attribute selectors beat Sonner's own rules, which it injects at
+   runtime. The toast gets right padding so text never runs under the button. */
+body [data-sonner-toaster] [data-sonner-toast][data-styled] [data-close-button] {
+  top: 4px;
+  right: 4px;
+  left: auto;
+  width: 32px;
+  height: 32px;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-primary);
+  opacity: 1;
+}
+body [data-sonner-toaster] [data-sonner-toast][data-styled]:hover [data-close-button]:hover,
+body [data-sonner-toaster] [data-sonner-toast][data-styled] [data-close-button]:hover {
+  background: var(--layer-hover);
+  border: 0;
+}
+body [data-sonner-toaster] [data-sonner-toast][data-styled] [data-close-button]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+body [data-sonner-toaster] [data-sonner-toast][data-styled] {
+  padding-right: 40px;
+}
+
 /* ---- 7. Rendered Markdown (app/ui/markdown.tsx) -------------------------- */
 /* Tailwind's preflight resets these elements and we do not use the typography
    plugin, so style the basics here. */

@@ -128,6 +128,60 @@ for (const scheme of SCHEMES) {
       });
     });
 
+    test('error toast stays until closed, reachable and closable by keyboard', async ({ page }, testInfo) => {
+      // The copy button fails (clipboard refuses) → the error toast with an instruction (S2).
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: () => Promise.reject(new Error('denied')) },
+        });
+      });
+      // The owner's real recovery codes are never replaced: both calls are answered here.
+      await page.route('**/user/two-factor-recovery-codes', async (route) => {
+        if (route.request().method() === 'POST') {
+          await route.fulfill({ status: 204 });
+        } else if (route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(['AAAAA-11111', 'BBBBB-22222']),
+          });
+        } else {
+          await route.continue();
+        }
+      });
+
+      await open(page, scheme, '/profile/security', 'Сигурност');
+      await page.getByRole('button', { name: 'Нови кодове за възстановяване' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Създай нови' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Нови кодове за възстановяване' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Копирай' }).click();
+
+      const toast = page.locator('[data-sonner-toast][data-type="error"]');
+      await expect(toast).toBeVisible();
+      await expect(toast).toContainText('Маркирай кодовете и ги копирай ръчно.');
+      // The region is named in Bulgarian (Sonner's default is the English „Notifications alt+T“).
+      await expect(page.getByRole('region', { name: 'Известия' })).toHaveCount(1);
+
+      // Sonner's default is 4 s; this one must still be there well after that.
+      await page.waitForTimeout(6000);
+      await expect(toast).toBeVisible();
+      await settle(page);
+      await checkA11y(page, testInfo);
+
+      // Keyboard only. Probed: Alt+T focuses the toast region (<ol>), Tab moves to the toast
+      // (<li>), the next Tab to its close button.
+      const close = toast.getByRole('button', { name: 'Затвори известието' });
+      await page.keyboard.press('Alt+KeyT');
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(toast).toBeHidden();
+    });
+
     test('delete alertdialog, then the toast', async ({ page }, testInfo) => {
       // Its own tool: the test deletes it through the UI.
       const tool = await createPageTool('a11y-overlay-delete');

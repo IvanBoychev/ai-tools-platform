@@ -129,7 +129,7 @@ export default function UsersList() {
               ),
             },
       );
-      toast.success("Двуфакторната защита е нулирана");
+      toast.success("Двуфакторната защита е нулирана.");
     } catch (caught) {
       if (
         caught instanceof PasswordConfirmationCancelledError ||

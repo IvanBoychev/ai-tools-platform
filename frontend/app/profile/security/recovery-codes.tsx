@@ -46,7 +46,10 @@ export default function RecoveryCodes({
       await navigator.clipboard.writeText(codes.join("\n"));
       toast.success("Кодовете са копирани.");
     } catch {
-      toast.error("Копирането не успя. Маркирай кодовете и ги копирай ръчно.");
+      // It carries an instruction, so it stays until the user closes it (Carbon audit S2).
+      toast.error("Копирането не успя. Маркирай кодовете и ги копирай ръчно.", {
+        duration: Infinity,
+      });
     }
   }
 
