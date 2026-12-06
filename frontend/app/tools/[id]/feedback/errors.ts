@@ -12,6 +12,7 @@ import {
 
 export type FeedbackScope =
   | "rating"
+  | "comment-list"
   | "comment-create"
   | "comment-edit"
   | "comment-delete";
@@ -29,6 +30,7 @@ export type FeedbackFailure =
 
 const TOO_MANY: Record<FeedbackScope, string> = {
   rating: "Твърде много промени на оценката. Опитай пак след минута.",
+  "comment-list": "Твърде много опити. Опитай пак след минута.",
   "comment-create": "Твърде много коментари. Опитай пак след минута.",
   "comment-edit": "Твърде много редакции. Опитай пак след минута.",
   "comment-delete": "Твърде много опити. Опитай пак след минута.",

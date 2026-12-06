@@ -1,6 +1,7 @@
 // Texts and formats of ratings and comments (UI text is Bulgarian). Pure functions: nothing here reads
 // the clock or the DOM, so they are easy to check and safe to call while rendering.
 
+import { formatDate } from "@/lib/admin";
 import type { RatingSummary } from "@/lib/types";
 
 export const MAX_RATING = 5;
@@ -54,19 +55,6 @@ const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
-
-/** `5.12.2026 г.` (the browser's time zone). */
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("bg-BG");
-}
-
-/** `5.12.2026 г., 18:29 ч.`: the exact moment, for `title` and `<time>`. */
-export function formatMoment(value: string): string {
-  return new Date(value).toLocaleString("bg-BG", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
 
 /**
  * `преди 5 мин.`, `преди 2 ч.`, `вчера`, `преди 3 седм.`; older than four weeks it is the date. The

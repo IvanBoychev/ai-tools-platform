@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import type { Tool } from "@/lib/types";
 
+import CommentsPanel from "./comments-panel";
 import RatingPanel from "./rating-panel";
 
 /**
@@ -51,6 +52,7 @@ export default function FeedbackSection({
         initial={tool.rating}
         isAuthor={tool.creator?.id === viewerId}
       />
+      <CommentsPanel toolId={tool.id} />
     </section>
   );
 }

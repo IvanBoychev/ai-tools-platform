@@ -224,3 +224,253 @@ test.describe('a tool that is not approved', () => {
     }
   });
 });
+
+// ---- comments: list, form, „Покажи още“ (Stage 4b, commit 4a) --------------------------------------
+
+/** `role` posts a comment through the API (the create limit is 10 a minute per user: keep it low). */
+async function commentAs(role: RoleValue, toolId: number, body: string): Promise<number> {
+  const api = await ApiClient.as(role);
+  try {
+    return await api.addComment(toolId, body);
+  } finally {
+    await api.dispose();
+  }
+}
+
+const feedback = (page: Page) => page.getByTestId('feedback-section');
+const commentRows = (page: Page) => feedback(page).getByTestId('comment');
+
+test.describe('comments: the form and the list', () => {
+  test.use({ storageState: authFile('qa') });
+
+  test('empty state, a two-line comment with a live counter, shown as text with its line break', async ({
+    page,
+  }) => {
+    const tool = await newTool('comments');
+    await page.goto(`/tools/${tool.id}`);
+    const section = feedback(page);
+
+    await expect(section.getByRole('heading', { level: 3, name: 'Коментари' })).toBeVisible();
+    await expect(section.getByText('Още няма коментари. Бъди първият.')).toBeVisible();
+
+    const box = section.getByLabel('Добави коментар');
+    await expect(section.getByText('0 / 1000')).toBeVisible();
+    const text = 'Първи ред\nВтори ред';
+    await box.fill(text);
+    await expect(section.getByText(`${text.length} / 1000`)).toBeVisible();
+
+    await section.getByRole('button', { name: 'Публикувай' }).click();
+    await expect(page.getByText('Коментарът е публикуван.')).toBeVisible();
+    await expect(box).toHaveValue('');
+    await expect(section.getByText('0 / 1000')).toBeVisible();
+    await expect(section.getByText('Още няма коментари. Бъди първият.')).toHaveCount(0);
+
+    const row = commentRows(page);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByText('Георги Николов')).toBeVisible();
+    const time = row.locator('time');
+    await expect(time).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
+    await expect(time).toHaveAttribute('title', /\d/); // the exact moment, for a mouse user
+    // Relative („току-що“), or a minute or two when the container's clock runs a little behind.
+    await expect(time).toHaveText(/^(току-що|преди \d+ мин\.)$/);
+    const body = row.getByTestId('comment-body');
+    await expect(body).toHaveCSS('white-space', 'pre-line');
+    expect(await body.evaluate((element) => (element as HTMLElement).innerText)).toBe(text);
+    await expect(row.getByText('(редактиран)')).toHaveCount(0);
+  });
+
+  test('a whitespace-only comment is refused in the field and nothing is sent', async ({ page }) => {
+    const tool = await newTool('comments-blank');
+    await page.goto(`/tools/${tool.id}`);
+    const posts: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && /\/comments/.test(request.url())) {
+        posts.push(request.url());
+      }
+    });
+
+    const box = feedback(page).getByLabel('Добави коментар');
+    await box.fill('   \n  ');
+    await feedback(page).getByRole('button', { name: 'Публикувай' }).click();
+
+    await expect(feedback(page).getByText('Напиши коментар.')).toBeVisible();
+    await expect(box).toBeFocused();
+    expect(posts).toEqual([]);
+  });
+
+  test('a comment with HTML is shown as text and nothing runs', async ({ page }) => {
+    const tool = await newTool('comments-xss');
+    const dialogs: string[] = [];
+    page.on('dialog', (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.goto(`/tools/${tool.id}`);
+
+    const payload = '<script>alert(1)</script>\n<img src=x onerror="window.__xss=1">';
+    await feedback(page).getByLabel('Добави коментар').fill(payload);
+    await feedback(page).getByRole('button', { name: 'Публикувай' }).click();
+    await expect(commentRows(page)).toHaveCount(1);
+
+    const check = async () => {
+      const body = commentRows(page).getByTestId('comment-body');
+      // The text is there, byte for byte, with its line break ...
+      await expect(body).toBeVisible();
+      expect(await body.evaluate((element) => (element as HTMLElement).innerText)).toBe(payload);
+      // ... and it is text: no element came out of it, nothing ran, no dialog opened.
+      await expect(commentRows(page).locator('script, img')).toHaveCount(0);
+      await expect(body).toHaveCSS('unicode-bidi', 'isolate');
+      expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
+    };
+    await check();
+
+    // And again after a reload: the stored text comes back from the API and is still only text.
+    await page.reload();
+    await expect(commentRows(page)).toHaveCount(1);
+    await check();
+    expect(dialogs).toEqual([]);
+  });
+
+  test('the tool\'s author can comment on their own tool', async ({ browser, baseURL }, testInfo) => {
+    const tool = await newTool('comments-author'); // written by `frontend`
+    await asRole(browser, baseURL, testInfo, 'frontend', async (page) => {
+      await page.goto(`/tools/${tool.id}`);
+      await feedback(page).getByLabel('Добави коментар').fill('Отговор от автора.');
+      await feedback(page).getByRole('button', { name: 'Публикувай' }).click();
+      await expect(commentRows(page).getByText('Елена Петрова')).toBeVisible();
+      await expect(commentRows(page).getByText('Отговор от автора.')).toBeVisible();
+    });
+  });
+
+  test('a half-typed comment is gone when the page is shown again', async ({ page }) => {
+    const tool = await newTool('comments-draft');
+    await page.goto(`/tools?search=${encodeURIComponent(tool.name)}`);
+    await page.getByRole('link', { name: new RegExp(tool.name) }).click();
+    await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
+
+    await feedback(page).getByLabel('Добави коментар').fill('Недовършен коментар');
+    await expect(feedback(page).getByText('19 / 1000')).toBeVisible();
+
+    // Back and forward: the tool page is hidden and shown again, not rebuilt (Cache Components).
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tools\?search=/);
+    await page.goForward();
+    await expect(page.getByRole('heading', { level: 1, name: tool.name })).toBeVisible();
+
+    await expect(feedback(page).getByLabel('Добави коментар')).toHaveValue('');
+    await expect(feedback(page).getByText('0 / 1000')).toBeVisible();
+  });
+});
+
+test.describe('comments at 375 px', () => {
+  test.use({ storageState: authFile('qa'), viewport: { width: 375, height: 812 } });
+
+  test('a very long unbroken text does not push the page sideways', async ({ page }) => {
+    const tool = await newTool('comments-375');
+    await commentAs('pm', tool.id, 'x'.repeat(300));
+    await page.goto(`/tools/${tool.id}`);
+
+    await expect(commentRows(page)).toHaveCount(1);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    const button = feedback(page).getByRole('button', { name: 'Публикувай' });
+    await button.scrollIntoViewIfNeeded();
+    const box = await button.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+  });
+});
+
+test.describe('„Покажи още“', () => {
+  test.use({ storageState: authFile('qa') });
+
+  test('loads the next page, says how many are shown and hands the focus to the first new row', async ({
+    page,
+  }) => {
+    const tool = await newTool('comments-more');
+    // 21 comments from three users (7 each, below the 10 a minute create limit of each).
+    const ids: number[] = [];
+    for (const role of ['backend', 'designer', 'pm'] as const) {
+      for (let n = 1; n <= 7; n++) {
+        ids.push(await commentAs(role, tool.id, `${role} ${n}`));
+      }
+    }
+    await page.goto(`/tools/${tool.id}`);
+
+    await expect(commentRows(page)).toHaveCount(20);
+    await expect(feedback(page).getByText('Показани: 20 от 21')).toBeVisible();
+
+    await feedback(page).getByRole('button', { name: 'Покажи още' }).click();
+
+    await expect(commentRows(page)).toHaveCount(21);
+    await expect(feedback(page).getByText(/Показани:/)).toHaveCount(0);
+    await expect(feedback(page).getByRole('button', { name: 'Покажи още' })).toHaveCount(0);
+    // Newest first, so the one that came in on the second page is the oldest: the first comment made.
+    await expect(commentRows(page).last()).toBeFocused();
+    await expect(commentRows(page).last()).toHaveAttribute('id', `comment-${ids[0]}`);
+  });
+});
+
+test.describe('comment form errors', () => {
+  test.use({
+    storageState: authFile('qa'),
+    expectedConsoleErrors: allowErrors(/status of 4(22|29).*\/api\/tools\/\d+\/comments:\d/),
+  });
+
+  test('429 is shown inline and the draft is kept', async ({ page }) => {
+    const tool = await newTool('comments-429');
+    await page.route(`**/api/tools/${tool.id}/comments`, async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 429,
+          contentType: 'application/json',
+          headers: { 'Retry-After': '30' },
+          body: JSON.stringify({ message: 'Твърде много опити. Опитайте отново след 30 сек.' }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto(`/tools/${tool.id}`);
+
+    const box = feedback(page).getByLabel('Добави коментар');
+    await box.fill('Моят коментар');
+    await feedback(page).getByRole('button', { name: 'Публикувай' }).click();
+
+    await expect(feedback(page).getByRole('alert')).toContainText(
+      'Твърде много коментари. Опитай пак след минута.',
+    );
+    await expect(box).toHaveValue('Моят коментар');
+    await expect(commentRows(page)).toHaveCount(0);
+  });
+
+  test('422 is shown under the field and the draft is kept', async ({ page }) => {
+    const tool = await newTool('comments-422');
+    await page.route(`**/api/tools/${tool.id}/comments`, async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'Невалидни данни.',
+            errors: { body: ['Коментарът е твърде дълъг.'] },
+          }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto(`/tools/${tool.id}`);
+
+    const box = feedback(page).getByLabel('Добави коментар');
+    await box.fill('Моят коментар');
+    await feedback(page).getByRole('button', { name: 'Публикувай' }).click();
+
+    await expect(feedback(page).getByText('Коментарът е твърде дълъг.')).toBeVisible();
+    await expect(box).toHaveAttribute('aria-invalid', 'true');
+    await expect(box).toHaveValue('Моят коментар');
+  });
+});
