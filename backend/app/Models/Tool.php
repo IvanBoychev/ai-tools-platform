@@ -39,8 +39,9 @@ class Tool extends Model
     }
 
     /**
-     * The tools the user may see: the owner sees all of them, everyone else sees approved
-     * tools and their own (whatever their status). Apply it on every read path.
+     * The tools the user may open by id: the owner sees all of them, everyone else sees approved
+     * tools and their own (whatever their status). Used by the `{tool}` route binding, so a link from
+     * the profile or the admin pages works. The catalogue list is NOT this rule: it uses `approved()`.
      *
      * @param  Builder<Tool>  $query
      */
@@ -58,7 +59,8 @@ class Tool extends Model
     }
 
     /**
-     * Approved tools only (what everyone sees, and what category counts are made of).
+     * Approved tools only: the catalogue for everyone (owner included), the tag filter and the
+     * category counts are made of these.
      *
      * @param  Builder<Tool>  $query
      */

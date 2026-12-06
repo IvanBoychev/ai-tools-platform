@@ -27,8 +27,8 @@ use Throwable;
 
 /**
  * Authorization lives in `ToolPolicy` and is applied by the `can` middleware in routes/api.php.
- * Which tools a user can see is `Tool::visibleTo()`: the list applies it here, and the `{tool}`
- * route binding applies it to show, update and delete (a hidden tool is a 404).
+ * Which tools a user can open is `Tool::visibleTo()`: the `{tool}` route binding applies it to
+ * show, update and delete (a hidden tool is a 404). The list is a separate rule: see `index()`.
  */
 class ToolController extends Controller
 {
@@ -36,7 +36,9 @@ class ToolController extends Controller
 
     /**
      * Newest first, 12 per page. Filters combine with AND and only take one value each.
-     * Only tools the user may see (approved ones and their own; the owner sees all).
+     *
+     * The catalogue is approved tools only, for everyone including the owner (Day 5, D2).
+     * `mine=1` is the caller's own tools in any status (the profile page). Absent or `0` = the catalogue.
      */
     public function index(ToolIndexRequest $request): AnonymousResourceCollection
     {
@@ -44,16 +46,19 @@ class ToolController extends Controller
         $role = $request->validated('role');
         $category = $request->validated('category');
         $tag = $request->validated('tag');
-        $mine = $request->boolean('mine'); // absent or 0 = no effect
+        $mine = $request->boolean('mine');
 
         $tools = Tool::query()
-            ->visibleTo($request->user())
             ->with(['categories', 'roles', 'images'])
+            ->when(
+                $mine,
+                fn ($query) => $query->createdBy($request->user()),
+                fn ($query) => $query->approved(),
+            )
             ->when($search !== null, fn ($query) => $query->nameContains($search))
             ->when($role !== null, fn ($query) => $query->recommendedFor(Role::from($role)))
             ->when($category !== null, fn ($query) => $query->inCategory($category))
             ->when($tag !== null, fn ($query) => $query->taggedWith($tag))
-            ->when($mine, fn ($query) => $query->createdBy($request->user()))
             ->latest()
             ->orderByDesc('id') // stable order when timestamps are equal
             ->paginate(self::PER_PAGE)

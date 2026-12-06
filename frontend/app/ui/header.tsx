@@ -28,7 +28,7 @@ export default function Header() {
             <MobileNav />
           </Suspense>
           <Link
-            href={authenticated ? "/dashboard" : "/"}
+            href={authenticated ? "/dashboard" : "/login"}
             className="focus-ring flex h-12 items-center text-body-compact font-semibold text-text-on-color lg:pr-8"
           >
             AI инструменти

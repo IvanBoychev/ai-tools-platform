@@ -129,6 +129,34 @@ export default function ToolsBrowser() {
     };
   }, [status, query, key, refresh]);
 
+  // Only when the list came back empty: does the user have own tools that wait for approval (or were
+  // rejected)? They are not in the catalogue any more, so point to Профил. One extra request, only
+  // in that case; it looks at the newest page of `mine=1`, which is enough for a hint. Keyed like the
+  // list so a late answer for an old query is ignored. A failed request just shows no hint.
+  const listedEmpty =
+    result?.key === key && result.error === null && result.page?.data.length === 0;
+  const [ownWaiting, setOwnWaiting] = useState<{ key: string; waiting: boolean } | null>(null);
+  useEffect(() => {
+    if (status !== "authenticated" || !listedEmpty) {
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<Paginated<ToolListItem>>("/api/tools?mine=1")
+      .then((own) => {
+        if (!cancelled) {
+          setOwnWaiting({
+            key,
+            waiting: own.data.some((tool) => tool.status && tool.status.value !== "approved"),
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [status, listedEmpty, key]);
+
   const hrefFor = useCallback(
     (next: Filters) => {
       const nextQuery = buildQuery(next);
@@ -229,6 +257,15 @@ export default function ToolsBrowser() {
             // No second primary button: the page header already has one.
             <p className="text-body text-text-secondary">
               Още няма добавени инструменти.
+            </p>
+          )}
+          {ownWaiting?.key === key && ownWaiting.waiting && (
+            <p className="text-body-compact text-text-secondary">
+              Твоите инструменти, които чакат одобрение, са в{" "}
+              <Link href="/profile" className="focus-ring text-link hover:underline">
+                Профил
+              </Link>
+              .
             </p>
           )}
         </div>

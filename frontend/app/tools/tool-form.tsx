@@ -252,7 +252,15 @@ export default function ToolForm({ tool, cancelHref, onSaved }: Props) {
           );
       // Stay "submitting" on success: the page navigates away, and a second
       // click in the meantime must not save again.
-      toast.success(editing ? "Промените са запазени." : "Инструментът е добавен.");
+      // The API's status decides, not the role: a non-owner's new or really changed tool is pending
+      // (and no longer in the catalogue), so say it went to review; the owner's saves keep the old text.
+      toast.success(
+        saved.status?.value === "pending"
+          ? "Инструментът е изпратен за одобрение."
+          : editing
+            ? "Промените са запазени."
+            : "Инструментът е добавен.",
+      );
       onSaved(saved);
       return;
     } catch (caught) {

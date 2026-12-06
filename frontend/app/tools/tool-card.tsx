@@ -6,9 +6,10 @@ const MAX_ROLE_TAGS = 3;
 
 /**
  * One tool as a clickable tile: the whole tile is the link (no nested interactive elements).
- * A tool that is not approved shows its review status tag, on every list. The API sends `status`
- * only to the tool's author and the owner (the key is missing for everyone else), so nobody else
- * ever sees a tag; an approved tool shows none. Display only: the API decides who gets the field.
+ * A tool that is not approved shows its review status tag, wherever it is listed (no per-call-site
+ * flag: a forgotten one once hid a pending tag). Since Day 5 only /profile lists such tools, because
+ * the catalogue is approved-only; an approved tool shows none. The API sends `status` only to the
+ * tool's author and the owner. Display only: the API decides who gets the field.
  */
 export default function ToolCard({ tool }: { tool: ToolListItem }) {
   const shownRoles = tool.roles.slice(0, MAX_ROLE_TAGS);
