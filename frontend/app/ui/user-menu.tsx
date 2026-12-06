@@ -26,7 +26,7 @@ export default function UserMenu() {
     <div className="hidden lg:block">
       {/* Non-modal: a menu is a popover, not a dialog. The modal default hides the skip link, header and main with aria-hidden while they stay focusable (axe aria-hidden-focus, Carbon audit M4). */}
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger className="focus-ring flex h-12 items-center gap-2 px-4 text-body-compact text-text-on-color hover:bg-layer-hover/10 data-[state=open]:bg-layer-hover/10">
+        <DropdownMenuTrigger className="focus-ring flex h-12 items-center gap-2 px-4 text-body-compact text-text-on-color hover:bg-shell-hover data-[state=open]:bg-shell-hover">
           {user.name}
           <ChevronDownIcon className="size-4" aria-hidden />
         </DropdownMenuTrigger>

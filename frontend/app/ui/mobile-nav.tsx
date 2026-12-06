@@ -53,7 +53,7 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
             variant="ghost"
             size="icon"
             aria-label="Меню"
-            className="size-12 text-text-on-color hover:bg-layer-hover/10"
+            className="size-12 text-text-on-color hover:bg-shell-hover"
           >
             <MenuIcon aria-hidden />
           </Button>

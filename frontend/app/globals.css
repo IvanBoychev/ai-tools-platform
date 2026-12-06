@@ -59,6 +59,15 @@
   --shell: #113b60;
   --shell-text-muted: #c2d3e3;
   --shell-active: #1494d2;
+  /* Hover fill for everything in the top bar. The bar is the same in both themes, so this one
+     translucent white is too (the old `layer-hover` at 10 % was 1.29:1 against the bar in light
+     and 1.02:1, i.e. invisible, in dark). Blend: #2e5373, 1.43:1 against `shell`. Text on it:
+     white 8.07, `shell-text-muted` 5.28. Our value, not a Carbon token. The active nav link gets
+     no hover fill: its 2 px underline (`shell-active`) would fall to 2.38:1 on it. */
+  --shell-hover: rgb(255 255 255 / 0.12);
+  /* Carbon `$overlay` (verified): the scrim behind dialogs, alert dialogs and the sheet. One value
+     for both themes, as in Carbon. */
+  --overlay: rgb(0 0 0 / 0.6);
 
   --error: #da1e28; /* error text and outlines only */
   --danger: #da1e28; /* danger button background (white text) */
@@ -121,6 +130,8 @@
   --shell: #113b60;
   --shell-text-muted: #c2d3e3;
   --shell-active: #1494d2;
+  --shell-hover: rgb(255 255 255 / 0.12); /* same as light: the bar does not change */
+  --overlay: rgb(0 0 0 / 0.6);
 
   --error: #ff8389;
   --danger: #da1e28;
@@ -198,6 +209,8 @@
   --color-shell: var(--shell);
   --color-shell-text-muted: var(--shell-text-muted);
   --color-shell-active: var(--shell-active);
+  --color-shell-hover: var(--shell-hover);
+  --color-overlay: var(--overlay);
   --color-error: var(--error);
   --color-danger: var(--danger);
   --color-success: var(--success);

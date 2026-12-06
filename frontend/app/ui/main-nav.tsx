@@ -33,7 +33,7 @@ export function MainNavView({ pathname }: { pathname: string | null }) {
                   "focus-ring flex h-12 items-center px-4 text-body-compact",
                   active
                     ? "text-text-on-color shadow-[inset_0_-2px_0_0_var(--shell-active)]"
-                    : "text-shell-text-muted hover:text-text-on-color",
+                    : "text-shell-text-muted hover:bg-shell-hover hover:text-text-on-color",
                 )}
               >
                 {item.label}
