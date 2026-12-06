@@ -125,7 +125,8 @@ test.describe('approved tools in the catalogue', () => {
 
   test('the catalogue shows no status tag at all', async ({ page }) => {
     await page.goto('/tools');
-    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
+    // The tile titles are h2 here (h1 → h2); on the dashboard they are h3 under a section h2.
+    await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 
     for (const label of STATUS_LABELS) {
       await expect(page.getByText(label, { exact: true })).toHaveCount(0);

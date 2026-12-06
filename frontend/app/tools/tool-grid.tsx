@@ -10,9 +10,12 @@ import ToolCard from "./tool-card";
 export default function ToolGrid({
   tools,
   busy = false,
+  headingLevel,
 }: {
   tools: ToolListItem[];
   busy?: boolean;
+  /** Level of the tile titles; see ToolCard. */
+  headingLevel?: 2 | 3;
 }) {
   return (
     <div
@@ -20,7 +23,7 @@ export default function ToolGrid({
       className={`grid gap-4 md:grid-cols-2 lg:grid-cols-3 ${busy ? "opacity-60" : ""}`}
     >
       {tools.map((tool) => (
-        <ToolCard key={tool.id} tool={tool} />
+        <ToolCard key={tool.id} tool={tool} headingLevel={headingLevel} />
       ))}
     </div>
   );

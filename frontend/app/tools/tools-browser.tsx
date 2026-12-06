@@ -274,7 +274,7 @@ export default function ToolsBrowser() {
         </div>
       ) : (
         <>
-          <ToolGrid tools={shown.data} busy={loading} />
+          <ToolGrid tools={shown.data} busy={loading} headingLevel={2} />
           <Pagination
             meta={shown.meta}
             hrefForPage={(page) => hrefFor({ ...filters, page })}

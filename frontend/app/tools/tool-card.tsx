@@ -11,13 +11,21 @@ const MAX_ROLE_TAGS = 3;
  * the catalogue is approved-only; an approved tool shows none. The API sends `status` only to the
  * tool's author and the owner. Display only: the API decides who gets the field.
  */
-export default function ToolCard({ tool }: { tool: ToolListItem }) {
+export default function ToolCard({
+  tool,
+  headingLevel = 3,
+}: {
+  tool: ToolListItem;
+  /** The heading level must follow the page: /tools has h1 → tiles, so it passes 2 (axe `heading-order`). */
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const shownRoles = tool.roles.slice(0, MAX_ROLE_TAGS);
   const hiddenRoles = tool.roles.length - shownRoles.length;
 
   return (
     <ClickableTile href={`/tools/${tool.id}`} className="flex h-full flex-col gap-2">
-      <h3 className="text-heading-01">{tool.name}</h3>
+      <Heading className="text-heading-01">{tool.name}</Heading>
       {tool.status && tool.status.value !== "approved" && (
         <StatusTag status={tool.status.value} className="self-start">
           {tool.status.label}
