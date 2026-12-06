@@ -163,6 +163,17 @@ export class ApiClient {
     return ((await response.json()) as { id: number }).id;
   }
 
+  /** Changes the text of this role's own comment (it becomes „(редактиран)“). */
+  async editComment(commentId: number, body: string): Promise<void> {
+    const response = await this.context.patch(`/api/comments/${commentId}`, {
+      headers: await this.csrfHeaders(),
+      data: { body },
+    });
+    if (!response.ok()) {
+      throw new Error(`PATCH /api/comments/${commentId} failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
   /** Deletes a tool. 404 is fine: it is already gone. */
   async deleteTool(id: number): Promise<void> {
     const response = await this.context.delete(`/api/tools/${id}`, {
