@@ -53,10 +53,18 @@ for (const scheme of SCHEMES) {
 
       test('menu sheet', async ({ page }, testInfo) => {
         await open(page, scheme, '/dashboard', /Здравей/);
-        await page.getByRole('button', { name: 'Меню' }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        const trigger = page.getByRole('button', { name: 'Меню' });
+        await trigger.click();
+        const sheet = page.getByRole('dialog');
+        await expect(sheet).toBeVisible();
         await settle(page);
+        // S1: focus starts on the first nav link, not on the theme radio at the bottom.
+        await expect(sheet.getByRole('navigation').getByRole('link').first()).toBeFocused();
         await checkA11y(page, testInfo);
+        // Esc closes the sheet and focus goes back to the button that opened it.
+        await page.keyboard.press('Escape');
+        await expect(sheet).toBeHidden();
+        await expect(trigger).toBeFocused();
       });
     });
 
