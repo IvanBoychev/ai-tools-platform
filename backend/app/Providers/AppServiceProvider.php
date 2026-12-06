@@ -5,10 +5,14 @@ namespace App\Providers;
 use App\Http\Middleware\RequirePassword;
 use App\Listeners\AuditAuthEvents;
 use App\Models\Tool;
+use App\Models\ToolComment;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Contracts\Routing\UrlGenerator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Event;
@@ -52,6 +56,16 @@ class AppServiceProvider extends ServiceProvider
             'admin|'.($request->user()?->getAuthIdentifier() ?? $request->ip()),
         ));
 
+        // Writing comments: 10 a minute per user (Day 5, D4). Editing has its own, more generous limit, so a
+        // person fixing a typo is not locked out and a script cannot rewrite thousands of comments an hour.
+        // Both answer with the Bulgarian 429 from bootstrap/app.php. Keys differ, so the buckets are separate.
+        RateLimiter::for('comments', fn (Request $request) => Limit::perMinute(10)->by(
+            'comments|'.($request->user()?->getAuthIdentifier() ?? $request->ip()),
+        ));
+        RateLimiter::for('comment-edits', fn (Request $request) => Limit::perMinute(30)->by(
+            'comment-edits|'.($request->user()?->getAuthIdentifier() ?? $request->ip()),
+        ));
+
         Event::subscribe(AuditAuthEvents::class);
 
         Route::bind('tool', function (string $value): Tool {
@@ -59,7 +73,35 @@ class AppServiceProvider extends ServiceProvider
             // If a route is ever added without it, answer 401, not a 500 from a null user.
             $user = request()->user() ?? throw new AuthenticationException;
 
-            return Tool::query()->visibleTo($user)->findOrFail($value);
+            return Tool::query()->visibleTo($user)->findOrFail($this->idOrNotFound($value, Tool::class));
         });
+
+        // `{comment}` resolves only THROUGH a tool the user may see, so a comment on a hidden tool fails exactly
+        // like a missing id (the same fixed 404). Checking the comment id alone would let anyone read, edit or
+        // delete a comment on a pending tool by guessing ids. Same reasons as `{tool}` for living here.
+        Route::bind('comment', function (string $value): ToolComment {
+            $user = request()->user() ?? throw new AuthenticationException;
+
+            return ToolComment::query()
+                ->whereHas('tool', fn (Builder $tools) => $tools->visibleTo($user))
+                ->with('tool')
+                ->findOrFail($this->idOrNotFound($value, ToolComment::class));
+        });
+    }
+
+    /**
+     * Only digits are an id. MySQL compares `id = '1abc'` as the number 1, so `/api/comments/1abc` would reach
+     * comment 1 (and one resource would have endless URLs); SQLite does not, so only CI would show it. Anything
+     * else is the same fixed 404 as a missing id (security review of Stage 4a, L7).
+     *
+     * @param  class-string<Model>  $model
+     */
+    private function idOrNotFound(string $value, string $model): string
+    {
+        if (! ctype_digit($value)) {
+            throw (new ModelNotFoundException)->setModel($model, [$value]);
+        }
+
+        return $value;
     }
 }

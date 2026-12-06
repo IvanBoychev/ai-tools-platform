@@ -14,6 +14,9 @@ enum AuditAction: string
     case ToolApproved = 'tool.approved';
     case ToolRejected = 'tool.rejected';
 
+    /** The owner removed someone else's comment (metadata: ids only, never the text). */
+    case CommentDeletedByOwner = 'comment.deleted_by_owner';
+
     case AuthLogin = 'auth.login';
     case AuthLoginFailed = 'auth.login_failed';
     case AuthLogout = 'auth.logout';

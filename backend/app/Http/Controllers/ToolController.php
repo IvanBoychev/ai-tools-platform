@@ -11,10 +11,12 @@ use App\Http\Resources\ToolListResource;
 use App\Http\Resources\ToolResource;
 use App\Models\Tag;
 use App\Models\Tool;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\CacheInvalidator;
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -50,6 +52,7 @@ class ToolController extends Controller
 
         $tools = Tool::query()
             ->with(['categories', 'roles', 'images'])
+            ->withRatingSummary($request->user()) // average, count and the caller's own rating: no query per row
             ->when(
                 $mine,
                 fn ($query) => $query->createdBy($request->user()),
@@ -93,12 +96,12 @@ class ToolController extends Controller
             });
         });
 
-        return $this->resourceFor($tool)->response()->setStatusCode(Response::HTTP_CREATED);
+        return $this->resourceFor($tool, $request->user())->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
-    public function show(Tool $tool): ToolResource
+    public function show(Request $request, Tool $tool): ToolResource
     {
-        return $this->resourceFor($tool);
+        return $this->resourceFor($tool, $request->user());
     }
 
     /**
@@ -161,7 +164,7 @@ class ToolController extends Controller
         // Only after the commit: if the transaction had failed, the old files must still exist.
         Storage::disk('public')->delete($removedPaths);
 
-        return $this->resourceFor($tool);
+        return $this->resourceFor($tool, $request->user());
     }
 
     public function destroy(Tool $tool, AuditLogger $audit, CacheInvalidator $cache): Response
@@ -326,8 +329,10 @@ class ToolController extends Controller
             ?? Tag::firstOrCreate(['slug' => $slug], ['name' => $name]);
     }
 
-    private function resourceFor(Tool $tool): ToolResource
+    private function resourceFor(Tool $tool, User $viewer): ToolResource
     {
-        return new ToolResource($tool->load(['creator', 'categories', 'tags', 'roles', 'images']));
+        return new ToolResource(
+            $tool->load(['creator', 'categories', 'tags', 'roles', 'images'])->loadRatingSummaryFor($viewer),
+        );
     }
 }

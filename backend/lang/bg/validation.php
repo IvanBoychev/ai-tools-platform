@@ -17,6 +17,9 @@ return [
     'integer' => 'Полето „:attribute“ трябва да е цяло число.',
     'mimes' => 'Полето „:attribute“ трябва да е файл от тип: :values.',
     'uploaded' => 'Файлът „:attribute“ не можа да се качи. Проверете размера му (до 5 MB).',
+    'between' => [
+        'numeric' => 'Полето „:attribute“ трябва да е между :min и :max.',
+    ],
     'min' => [
         'array' => 'Изберете поне :min за „:attribute“.',
         'numeric' => 'Полето „:attribute“ трябва да е поне :min.',
@@ -38,6 +41,9 @@ return [
 
     // A unique-index violation that validation could not see (`App\Support\UniqueViolation`).
     'tag_name_taken' => 'Вече има таг с такова име.',
+
+    // Ratings and comments on a tool that is visible to the caller but not approved (`RequiresApprovedTool`).
+    'tool_not_approved' => 'Инструментът още не е одобрен.',
 
     'attributes' => [
         'name' => 'Име',
@@ -73,5 +79,8 @@ return [
         'two_factor_policy' => 'Политика за двуфакторна защита',
         'code' => 'Код',
         'recovery_code' => 'Код за възстановяване',
+        'rating' => 'Оценка',
+        'body' => 'Коментар',
+        'tool' => 'Инструмент',
     ],
 ];

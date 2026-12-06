@@ -10,7 +10,9 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CurrentUserController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\TagController;
+use App\Http\Controllers\ToolCommentController;
 use App\Http\Controllers\ToolController;
+use App\Http\Controllers\ToolRatingController;
 use App\Http\Controllers\UserController;
 use App\Models\Tool;
 use App\Models\User;
@@ -34,6 +36,21 @@ Route::middleware('auth:sanctum')->group(function (): void {
         // Clients send `POST` with `_method=PUT` (PHP does not parse multipart bodies on a real PUT).
         Route::put('/tools/{tool}', [ToolController::class, 'update'])->can('update', 'tool');
         Route::delete('/tools/{tool}', [ToolController::class, 'destroy'])->can('delete', 'tool');
+
+        // Ratings and comments (Day 5, D3/D4). NOT under `role:owner`: moderation is per object, in the policies.
+        // `{tool}` only resolves to a tool the caller can see and `{comment}` only through such a tool
+        // (AppServiceProvider), so a hidden one is the same 404 as a missing id. Approved-only is a 422 from the
+        // form requests. The throttles run before the bindings, so every attempt counts.
+        Route::put('/tools/{tool}/rating', [ToolRatingController::class, 'update'])->can('rate', 'tool');
+        Route::delete('/tools/{tool}/rating', [ToolRatingController::class, 'destroy'])->can('rate', 'tool');
+        Route::get('/tools/{tool}/comments', [ToolCommentController::class, 'index'])->can('view', 'tool');
+        Route::post('/tools/{tool}/comments', [ToolCommentController::class, 'store'])
+            ->can('comment', 'tool')
+            ->middleware('throttle:comments');
+        Route::patch('/comments/{comment}', [ToolCommentController::class, 'update'])
+            ->can('update', 'comment')
+            ->middleware('throttle:comment-edits');
+        Route::delete('/comments/{comment}', [ToolCommentController::class, 'destroy'])->can('delete', 'comment');
 
         // Owner only (`UserPolicy`): a non-owner gets 403 before the controller runs.
         Route::get('/users', [UserController::class, 'index'])->can('viewAny', User::class);

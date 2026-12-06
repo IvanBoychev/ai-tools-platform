@@ -202,6 +202,43 @@ class Tool extends Model
     }
 
     /**
+     * The rating summary for a page of tools in ONE statement: the average and the count of the
+     * ratings, plus the viewer's own rating as a correlated subselect (`my_rating`). No query per row.
+     * `RatingSummaryResource` reads the three attributes; it refuses a tool that was loaded without them.
+     *
+     * @param  Builder<Tool>  $query
+     */
+    #[Scope]
+    protected function withRatingSummary(Builder $query, User $viewer): void
+    {
+        // `withAvg` / `withCount` set the columns to `tools.*` first, the subselect is then appended.
+        $query->withAvg('ratings', 'rating')
+            ->withCount('ratings')
+            ->addSelect([
+                'my_rating' => ToolRating::query()
+                    ->select('rating')
+                    ->whereColumn('tool_ratings.tool_id', 'tools.id')
+                    ->where('tool_ratings.user_id', $viewer->getKey())
+                    ->limit(1),
+            ]);
+    }
+
+    /**
+     * Read the rating summary of this one loaded tool for the viewer, through the same scope the list
+     * uses (one definition of "average, count, mine"). Used after a write and on the detail page.
+     */
+    public function loadRatingSummaryFor(User $viewer): static
+    {
+        $fresh = static::query()->whereKey($this->getKey())->withRatingSummary($viewer)->firstOrFail();
+
+        foreach (['ratings_avg_rating', 'ratings_count', 'my_rating'] as $attribute) {
+            $this->setAttribute($attribute, $fresh->getAttribute($attribute));
+        }
+
+        return $this;
+    }
+
+    /**
      * Tools added by the given user.
      *
      * @param  Builder<Tool>  $query
@@ -256,6 +293,24 @@ class Tool extends Model
     public function roles(): HasMany
     {
         return $this->hasMany(ToolRole::class);
+    }
+
+    /**
+     * One rating per user (`unique(tool_id, user_id)`). Kept when the tool goes back to pending.
+     *
+     * @return HasMany<ToolRating, $this>
+     */
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(ToolRating::class);
+    }
+
+    /**
+     * @return HasMany<ToolComment, $this>
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(ToolComment::class);
     }
 
     /**
