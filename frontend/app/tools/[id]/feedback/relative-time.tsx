@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { formatDate, formatDateTime } from "@/lib/admin";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { relativeTime } from "@/lib/feedback";
 
 // "Now" for every <RelativeTime> on the page: one shared timer, rounded to 30 s, so a row that says

@@ -89,6 +89,8 @@ test.describe('admin: approval queue', () => {
       await expect(row.getByRole('link', { name })).toHaveAttribute('href', `/tools/${id}`);
       await expect(row).toContainText('Елена Петрова');
       await expect(row).toContainText('Frontend');
+      // „г.“ stays on the line with the year: the space before it is a no-break space (U+00A0).
+      await expect(row).toContainText(/Обновен \d+\.\d+\.\d{4} г\./);
 
       // The owner sees where the tool points before deciding; an external link, not a bare string.
       const site = row.getByRole('link', { name: /^https:\/\/example\.com/ });

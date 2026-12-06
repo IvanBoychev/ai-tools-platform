@@ -11,6 +11,7 @@ import { useRequireAuth } from "@/app/use-require-auth";
 import { Button } from "@/components/ui/button";
 import { RoleTag, Tag } from "@/components/ui/tag";
 import { api, ApiError, UnauthenticatedError } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import type { Tool } from "@/lib/types";
 
 import { ErrorBox, Loading, NotFound } from "../status-views";
@@ -38,10 +39,6 @@ function toDetailError(error: unknown): DetailError {
     return error.status === 404 ? "not-found" : "other";
   }
   return "network";
-}
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("bg-BG");
 }
 
 /** Keyboard focus for links that wrap a tag or sit inside text. */

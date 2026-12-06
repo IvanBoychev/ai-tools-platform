@@ -147,15 +147,3 @@ export function auditDetails(entry: AuditLogEntry): string[] {
 
   return details;
 }
-
-/** `5.12.2026 г., 18:29:24 ч.` (the browser's time zone). */
-export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("bg-BG", {
-    dateStyle: "short",
-    timeStyle: "medium",
-  });
-}
-
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("bg-BG");
-}

@@ -1,7 +1,7 @@
 // Texts and formats of ratings and comments (UI text is Bulgarian). Pure functions: nothing here reads
 // the clock or the DOM, so they are easy to check and safe to call while rendering.
 
-import { formatDate } from "@/lib/admin";
+import { formatDate } from "@/lib/format";
 import type { RatingSummary } from "@/lib/types";
 
 export const MAX_RATING = 5;

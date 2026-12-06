@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 
 import { RoleTag } from "@/components/ui/tag";
-import { formatDate } from "@/lib/admin";
+import { formatDate } from "@/lib/format";
 import { refreshPendingCount } from "@/lib/pending-count";
 import type { AdminTool, Paginated } from "@/lib/types";
 
