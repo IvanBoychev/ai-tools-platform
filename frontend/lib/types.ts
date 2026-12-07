@@ -64,11 +64,37 @@ export type ToolStatusValue = "pending" | "approved" | "rejected";
 /** A status as the API returns it: `value` for logic, `label` (Bulgarian) for display. */
 export type ToolStatus = { value: ToolStatusValue; label: string };
 
+/**
+ * The ratings of a tool (RatingSummaryResource). `average` is null with no ratings (one decimal
+ * otherwise); `mine` is the caller's own rating, or null.
+ */
+export type RatingSummary = {
+  average: number | null;
+  count: number;
+  mine: number | null;
+};
+
+/** One comment (ToolCommentResource). `body` is plain text: render it as a text node, never as HTML or Markdown. */
+export type ToolComment = {
+  id: number;
+  body: string;
+  /** Null once the author's account is removed. */
+  author: { id: number; name: string } | null;
+  created_at: string;
+  updated_at: string;
+  /** The text changed after the comment was written. */
+  edited: boolean;
+  /** Computed by the backend policy; the UI only uses it to show buttons. */
+  can: { update: boolean; delete: boolean };
+};
+
 /** ToolListResource: a card in GET /api/tools. */
 export type ToolListItem = {
   id: number;
   name: string;
   description: string;
+  /** Null for a tool that is not approved (its ratings are kept but not shown). */
+  rating: RatingSummary | null;
   /** First screenshot only, or null. */
   image: ToolImage | null;
   categories: Category[];
@@ -96,7 +122,7 @@ export type Tool = ToolListItem & {
   tags: Tag[];
   images: ToolImage[];
   /** Computed by the backend policy; the UI only uses it to show buttons. */
-  can: { update: boolean; delete: boolean };
+  can: { update: boolean; delete: boolean; review: boolean };
   updated_at: string;
 };
 

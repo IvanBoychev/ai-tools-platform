@@ -275,7 +275,7 @@ class ToolReviewTest extends TestCase
 
         $this->approveTool($this->owner, $tool, ['updated_at' => $seen])
             ->assertConflict()
-            ->assertJsonPath('message', 'Инструментът е променен, откакто го отворихте. Прегледайте го отново.');
+            ->assertJsonPath('message', 'Инструментът е променен, откакто го отвори. Прегледай го отново.');
         $this->rejectTool($this->owner, $tool, ['updated_at' => $seen])->assertConflict();
 
         $this->assertSame(ToolStatus::Pending, $tool->fresh()->status);

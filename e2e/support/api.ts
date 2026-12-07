@@ -128,6 +128,52 @@ export class ApiClient {
     }
   }
 
+  /** Sets this role's rating of a tool (1..5). The tool must be approved and not this role's own. */
+  async rateTool(id: number, rating: number): Promise<void> {
+    const response = await this.context.put(`/api/tools/${id}/rating`, {
+      headers: await this.csrfHeaders(),
+      data: { rating },
+    });
+    if (!response.ok()) {
+      throw new Error(`PUT /api/tools/${id}/rating failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
+  /**
+   * Posts a comment as this role. Returns its id. The tool must be approved. Creating a comment is
+   * limited to 10 a minute per user: a 429 is waited out once (its Retry-After), so a run that comes
+   * right after another one does not fail for a limit that is not the thing under test.
+   */
+  async addComment(toolId: number, body: string): Promise<number> {
+    let response = await this.context.post(`/api/tools/${toolId}/comments`, {
+      headers: await this.csrfHeaders(),
+      data: { body },
+    });
+    if (response.status() === 429) {
+      const wait = Number.parseInt(response.headers()['retry-after'] ?? '60', 10);
+      await new Promise((resolve) => setTimeout(resolve, (Number.isNaN(wait) ? 60 : wait) * 1000 + 500));
+      response = await this.context.post(`/api/tools/${toolId}/comments`, {
+        headers: await this.csrfHeaders(),
+        data: { body },
+      });
+    }
+    if (response.status() !== 201) {
+      throw new Error(`POST /api/tools/${toolId}/comments failed: ${response.status()} ${await response.text()}`);
+    }
+    return ((await response.json()) as { id: number }).id;
+  }
+
+  /** Changes the text of this role's own comment (it becomes „(редактиран)“). */
+  async editComment(commentId: number, body: string): Promise<void> {
+    const response = await this.context.patch(`/api/comments/${commentId}`, {
+      headers: await this.csrfHeaders(),
+      data: { body },
+    });
+    if (!response.ok()) {
+      throw new Error(`PATCH /api/comments/${commentId} failed: ${response.status()} ${await response.text()}`);
+    }
+  }
+
   /** Deletes a tool. 404 is fine: it is already gone. */
   async deleteTool(id: number): Promise<void> {
     const response = await this.context.delete(`/api/tools/${id}`, {

@@ -72,7 +72,7 @@ class ToolReviewController extends Controller
             $old = $locked->status;
 
             if (Carbon::parse($seenUpdatedAt)->timestamp !== $locked->updated_at?->timestamp) {
-                abort(Response::HTTP_CONFLICT, 'Инструментът е променен, откакто го отворихте. Прегледайте го отново.');
+                abort(Response::HTTP_CONFLICT, 'Инструментът е променен, откакто го отвори. Прегледай го отново.');
             }
 
             if (! $old->canBeReviewedTo($target)) {

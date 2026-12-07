@@ -16,8 +16,10 @@ use Tests\Concerns\InteractsWithToolApi;
 use Tests\TestCase;
 
 /**
- * Who sees which tool (Day 4, D5): the owner sees all, everyone else sees approved tools and
- * their own. A hidden tool is a 404 everywhere, so its existence does not leak.
+ * Who sees which tool. Opening one by id (Day 4, D5): the owner sees all, everyone else sees
+ * approved tools and their own; a hidden tool is a 404, so its existence does not leak.
+ * The catalogue list and the tag filter (Day 5, D2): approved tools only, for everyone including
+ * the owner; `?mine=1` is the caller's own tools in any status.
  */
 class ToolVisibilityTest extends TestCase
 {
@@ -54,6 +56,24 @@ class ToolVisibilityTest extends TestCase
         foreach (self::nonOwnerRoles() as $roleName => [$role]) {
             foreach (ToolStatus::cases() as $status) {
                 $cases["{$roleName} author of a {$status->value} tool"] = [$role, $status];
+            }
+        }
+
+        return $cases;
+    }
+
+    /**
+     * Every role, the owner included, looking at a pending or a rejected tool of someone else.
+     *
+     * @return array<string, array{Role, ToolStatus}>
+     */
+    public static function notApprovedForEveryRole(): array
+    {
+        $cases = [];
+
+        foreach (Role::cases() as $role) {
+            foreach ([ToolStatus::Pending, ToolStatus::Rejected] as $status) {
+                $cases["{$role->value} and a {$status->value} tool"] = [$role, $status];
             }
         }
 
@@ -105,8 +125,8 @@ class ToolVisibilityTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
-    #[DataProvider('hiddenFromEachNonOwnerRole')]
-    public function test_a_hidden_tool_is_missing_from_the_list_search_filters_and_mine(Role $role, ToolStatus $status): void
+    #[DataProvider('notApprovedForEveryRole')]
+    public function test_a_non_approved_tool_is_missing_from_the_catalogue_for_every_role_the_owner_included(Role $role, ToolStatus $status): void
     {
         $viewer = User::factory()->withRole($role)->create();
         $category = Category::factory()->create(['slug' => 'code']);
@@ -122,6 +142,7 @@ class ToolVisibilityTest extends TestCase
 
         $queries = [
             'no filter' => [],
+            'mine=0 behaves like no mine' => ['mine' => 0],
             'search' => ['search' => 'Tool'],
             'role (the dashboard)' => ['role' => 'backend'],
             'category' => ['category' => 'code'],
@@ -136,31 +157,64 @@ class ToolVisibilityTest extends TestCase
     }
 
     #[DataProvider('authorsOfEachStatus')]
-    public function test_the_author_sees_their_own_tool_in_every_status(Role $role, ToolStatus $status): void
+    public function test_the_author_opens_their_own_tool_in_every_status_and_lists_it_with_mine(Role $role, ToolStatus $status): void
     {
         $author = User::factory()->withRole($role)->create();
         $mine = $this->toolWithStatus($status, $author, ['name' => 'Mine']);
         $this->recommendFor($mine, Role::Backend);
         $theirs = $this->toolWithStatus(ToolStatus::Approved, attributes: ['name' => 'Theirs']);
         $this->recommendFor($theirs, Role::Backend);
+        // Own tools reach the catalogue only once they are approved.
+        $inCatalogue = $status === ToolStatus::Approved ? [$mine->id, $theirs->id] : [$theirs->id];
 
         $this->actingAs($author)->getJson("/api/tools/{$mine->id}")->assertOk()->assertJsonPath('name', 'Mine');
-        $this->assertEqualsCanonicalizing([$mine->id, $theirs->id], $this->listedIds($author));
-        $this->assertSame([$mine->id], $this->listedIds($author, ['search' => 'Mine']));
-        $this->assertEqualsCanonicalizing([$mine->id, $theirs->id], $this->listedIds($author, ['role' => 'backend']));
-        // `mine` is the author's own tools only, never someone else's approved ones.
+        $this->assertEqualsCanonicalizing($inCatalogue, $this->listedIds($author));
+        $this->assertEqualsCanonicalizing($inCatalogue, $this->listedIds($author, ['mine' => 0]));
+        $this->assertSame($status === ToolStatus::Approved ? [$mine->id] : [], $this->listedIds($author, ['search' => 'Mine']));
+        $this->assertEqualsCanonicalizing($inCatalogue, $this->listedIds($author, ['role' => 'backend']));
+        // `mine` is the author's own tools only, in any status, never someone else's approved ones.
         $this->assertSame([$mine->id], $this->listedIds($author, ['mine' => 1]));
+        $this->assertSame([$mine->id], $this->listedIds($author, ['mine' => 1, 'search' => 'Mine']));
+        $this->assertSame([$mine->id], $this->listedIds($author, ['mine' => 1, 'role' => 'backend']));
+        $this->assertSame([], $this->listedIds($author, ['mine' => 1, 'search' => 'Theirs']));
     }
 
-    public function test_the_owner_sees_every_status(): void
+    public function test_mine_lists_the_callers_tools_in_all_three_statuses_and_nothing_else(): void
+    {
+        $author = User::factory()->withRole(Role::Designer)->create();
+        $own = array_map(fn (ToolStatus $status): Tool => $this->toolWithStatus($status, $author), ToolStatus::cases());
+        $this->toolWithStatus(ToolStatus::Approved);
+
+        $this->assertEqualsCanonicalizing(array_column($own, 'id'), $this->listedIds($author, ['mine' => 1]));
+        // Without `mine`: the approved tools of everyone, so one own and one foreign.
+        $this->assertCount(2, $this->listedIds($author));
+    }
+
+    public function test_the_owner_opens_every_status_but_the_catalogue_shows_approved_only(): void
     {
         $owner = User::factory()->withRole(Role::Owner)->create();
         $tools = array_map(fn (ToolStatus $status): Tool => $this->toolWithStatus($status), ToolStatus::cases());
+        $approved = array_values(array_filter($tools, fn (Tool $tool): bool => $tool->status === ToolStatus::Approved));
+        $ownTools = array_map(fn (ToolStatus $status): Tool => $this->toolWithStatus($status, $owner), ToolStatus::cases());
 
-        $this->assertEqualsCanonicalizing(array_column($tools, 'id'), $this->listedIds($owner));
-        foreach ($tools as $tool) {
+        $this->assertEqualsCanonicalizing(
+            [...array_column($approved, 'id'), ...array_column(array_filter($ownTools, fn (Tool $tool): bool => $tool->status === ToolStatus::Approved), 'id')],
+            $this->listedIds($owner),
+        );
+        foreach ([...$tools, ...$ownTools] as $tool) {
             $this->actingAs($owner)->getJson("/api/tools/{$tool->id}")->assertOk();
         }
+        // The owner's own tools in every status, through `mine`.
+        $this->assertEqualsCanonicalizing(array_column($ownTools, 'id'), $this->listedIds($owner, ['mine' => 1]));
+    }
+
+    public function test_a_guest_gets_401_on_the_list_the_mine_list_and_the_tags(): void
+    {
+        $this->toolWithStatus(ToolStatus::Approved);
+
+        $this->getJson('/api/tools')->assertUnauthorized();
+        $this->getJson('/api/tools?mine=1')->assertUnauthorized();
+        $this->getJson('/api/tags')->assertUnauthorized();
     }
 
     public function test_a_hidden_tool_gives_the_same_404_as_a_missing_one(): void
@@ -174,12 +228,8 @@ class ToolVisibilityTest extends TestCase
 
         $hiddenResponse->assertNotFound();
         $missingResponse->assertNotFound();
-        // Only the id the client sent itself may differ.
-        $this->assertSame(
-            str_replace((string) $missingId, '#', (string) $missingResponse->json('message')),
-            str_replace((string) $hidden->id, '#', (string) $hiddenResponse->json('message')),
-        );
-        $this->assertSame(array_keys($missingResponse->json()), array_keys($hiddenResponse->json()));
+        // Byte for byte: the message no longer repeats the id (or the model class) the client sent.
+        $this->assertSame($missingResponse->getContent(), $hiddenResponse->getContent());
     }
 
     public function test_category_counts_include_approved_tools_only_and_are_the_same_for_everyone(): void
@@ -198,7 +248,7 @@ class ToolVisibilityTest extends TestCase
         }
     }
 
-    public function test_the_tags_list_leaves_out_tags_found_only_on_hidden_tools(): void
+    public function test_the_tags_list_leaves_out_tags_found_only_on_non_approved_tools_for_everyone(): void
     {
         $author = User::factory()->withRole(Role::Backend)->create();
         $public = Tag::factory()->create(['name' => 'public', 'slug' => 'public']);
@@ -210,9 +260,10 @@ class ToolVisibilityTest extends TestCase
         $this->toolWithStatus(ToolStatus::Rejected, $author)->tags()->attach([$rejectedOnly->id]);
         $names = fn (User $user): array => array_column($this->actingAs($user)->getJson('/api/tags')->assertOk()->json(), 'name');
 
+        // The filter feeds the approved-only catalogue: the same list for a stranger, the author and the owner.
         $this->assertSame(['mixed', 'public'], $names(User::factory()->withRole(Role::Qa)->create()));
-        $this->assertSame(['mixed', 'pending-only', 'public', 'rejected-only'], $names($author));
-        $this->assertSame(['mixed', 'pending-only', 'public', 'rejected-only'], $names(User::factory()->withRole(Role::Owner)->create()));
+        $this->assertSame(['mixed', 'public'], $names($author));
+        $this->assertSame(['mixed', 'public'], $names(User::factory()->withRole(Role::Owner)->create()));
     }
 
     public function test_review_details_are_only_in_the_resources_of_the_author_and_the_owner(): void
@@ -231,9 +282,15 @@ class ToolVisibilityTest extends TestCase
             $detail->assertJsonPath('rejection_reason', $rejected->rejection_reason);
             $this->assertNotNull($detail->json('reviewed_at'));
 
-            $list = $this->actingAs($viewer)->getJson('/api/tools?search=RejectedOne');
-            $list->assertJsonPath('data.0.status.value', 'rejected');
-            $list->assertJsonPath('data.0.rejection_reason', $rejected->rejection_reason);
+        }
+
+        // The list that carries the review keys is the author's `mine` list; the owner reads them in
+        // the admin list (AdminToolIndexTest). The catalogue has no rejected tool, for anyone.
+        $mine = $this->actingAs($author)->getJson('/api/tools?mine=1&search=RejectedOne');
+        $mine->assertJsonPath('data.0.status.value', 'rejected');
+        $mine->assertJsonPath('data.0.rejection_reason', $rejected->rejection_reason);
+        foreach ([$author, $owner] as $viewer) {
+            $this->actingAs($viewer)->getJson('/api/tools?search=RejectedOne')->assertOk()->assertJsonCount(0, 'data');
         }
 
         // Someone else can only see the approved tool, and gets none of the review keys.

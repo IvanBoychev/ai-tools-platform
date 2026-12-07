@@ -39,7 +39,7 @@ class EnsureTwoFactorWhenRequired
 
         if ($this->settings->requiresTwoFactor($user) && ! $user->hasEnabledTwoFactorAuthentication()) {
             return new JsonResponse([
-                'message' => 'Двуфакторната защита е задължителна за вашия профил. Включете я, за да продължите.',
+                'message' => 'Двуфакторната защита е задължителна за твоя профил. Включи я, за да продължиш.',
                 'code' => self::CODE,
             ], Response::HTTP_FORBIDDEN);
         }

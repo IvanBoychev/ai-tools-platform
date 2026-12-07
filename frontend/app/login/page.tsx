@@ -13,10 +13,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div className="flex w-full max-w-100 flex-col gap-6 self-center">
-      <div className="flex flex-col gap-2">
-        <p className="text-body-compact text-text-secondary">AI инструменти</p>
-        <h1 className="text-heading-03 text-text-primary">Вход</h1>
-      </div>
+      <h1 className="text-heading-03 text-text-primary">Вход</h1>
       <Tile className="p-8">
         <LoginForm />
       </Tile>

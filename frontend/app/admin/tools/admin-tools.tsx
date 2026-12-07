@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { RoleTag, StatusTag } from "@/components/ui/tag";
 import { api, UnauthenticatedError } from "@/lib/api";
-import { formatDate, STATUS_OPTIONS } from "@/lib/admin";
+import { STATUS_OPTIONS } from "@/lib/admin";
+import { formatDate } from "@/lib/format";
 import type { AdminTool, Category, Paginated, RoleOption } from "@/lib/types";
 
 import Pagination from "../../tools/pagination";

@@ -5,6 +5,12 @@ import type { User } from "@/lib/types";
 
 export const SECURITY_PATH = "/profile/security";
 
+/**
+ * The API's `code` for 409 on `POST /two-factor-challenge`: the user's 2FA was reset after the
+ * password step, so the challenge is over. The UI reacts to the status and this code, not to the text.
+ */
+export const TWO_FACTOR_RESET_CODE = "two_factor_reset";
+
 /** Where a user who must set up 2FA is sent (login, the route guard, the 403 handler). */
 export const TWO_FACTOR_SETUP_URL = `${SECURITY_PATH}?setup=1`;
 

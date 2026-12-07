@@ -28,7 +28,7 @@ class EnsureUserHasRole
         abort_unless(
             in_array($user->role, $allowed, true),
             Response::HTTP_FORBIDDEN,
-            'Нямате достъп до тази част от приложението.',
+            'Нямаш достъп до тази част от приложението.',
         );
 
         return $next($request);

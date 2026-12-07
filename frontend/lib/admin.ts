@@ -9,6 +9,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   "tool.deleted": "Изтрит инструмент",
   "tool.approved": "Одобрен инструмент",
   "tool.rejected": "Отказан инструмент",
+  "comment.deleted_by_owner": "Изтрит коментар (модерация)",
   "auth.login": "Вход",
   "auth.login_failed": "Неуспешен вход",
   "auth.logout": "Изход",
@@ -31,6 +32,7 @@ export function auditActionLabel(action: string): string {
 export const AUDIT_GROUPS: { value: string; label: string }[] = [
   { value: "auth.", label: "Вход и 2FA" },
   { value: "tool.", label: "Инструменти" },
+  { value: "comment.", label: "Коментари" },
   { value: "admin.", label: "Администрация" },
   { value: "settings.", label: "Настройки" },
 ];
@@ -118,6 +120,19 @@ export function auditDetails(entry: AuditLogEntry): string[] {
     }
   }
 
+  // `comment.deleted_by_owner` writes ids only, never the text: the comment's id and its author's id
+  // (null once that account is removed). Read only as whole numbers.
+  if (entry.action.startsWith("comment.")) {
+    if (Number.isInteger(metadata.comment_id)) {
+      details.push(`Коментар №${metadata.comment_id}`);
+    }
+    if (Number.isInteger(metadata.author_id)) {
+      details.push(`Автор №${metadata.author_id}`);
+    } else if (metadata.author_id === null) {
+      details.push("Автор: изтрит потребител");
+    }
+  }
+
   if (metadata.key === "two_factor_policy") {
     const fromLabel = known(POLICY_LABELS, metadata.old);
     const toLabel = known(POLICY_LABELS, metadata.new);
@@ -131,16 +146,4 @@ export function auditDetails(entry: AuditLogEntry): string[] {
   }
 
   return details;
-}
-
-/** `5.12.2026 г., 18:29:24 ч.` (the browser's time zone). */
-export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString("bg-BG", {
-    dateStyle: "short",
-    timeStyle: "medium",
-  });
-}
-
-export function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("bg-BG");
 }

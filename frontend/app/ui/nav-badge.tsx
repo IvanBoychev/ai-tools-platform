@@ -29,7 +29,7 @@ export default function NavBadge({
         aria-hidden
         data-testid="nav-pending-count"
         className={cn(
-          "ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-helper font-semibold",
+          "ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-2 text-helper font-semibold",
           className,
         )}
       >

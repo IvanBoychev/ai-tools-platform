@@ -28,7 +28,7 @@ async function refuseFirstSave(page: Page): Promise<void> {
       await route.fulfill({
         status: 423,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Password confirmation required.' }),
+        body: JSON.stringify({ message: 'Потвърди паролата си, за да продължиш.' }),
       });
       return;
     }

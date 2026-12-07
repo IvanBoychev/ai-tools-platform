@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\Role;
+use App\Enums\ToolStatus;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\Tool;
@@ -83,7 +84,7 @@ class ToolControllerTest extends TestCase
         $response->assertCreated();
         $response->assertJsonPath('name', 'Some New Tool');
         $response->assertJsonPath('creator', ['id' => $user->id, 'name' => $user->name]);
-        $response->assertJsonPath('can', ['update' => true, 'delete' => true]);
+        $response->assertJsonPath('can', ['update' => true, 'delete' => true, 'review' => $role === Role::Owner]);
 
         $tool = Tool::where('name', 'Some New Tool')->sole();
         $this->assertSame($user->id, $tool->user_id);
@@ -136,7 +137,7 @@ class ToolControllerTest extends TestCase
             'tags' => [['id' => $tag->id, 'name' => 'llm', 'slug' => 'llm']],
             // roles come in enum order, not alphabetical
             'roles' => [['value' => 'backend', 'label' => 'Backend'], ['value' => 'qa', 'label' => 'QA']],
-            'can' => ['update' => true, 'delete' => true],
+            'can' => ['update' => true, 'delete' => true, 'review' => false],
         ]);
         $response->assertJsonStructure(['id', 'name', 'url', 'documentation_url', 'description', 'usage', 'examples', 'creator', 'categories', 'tags', 'roles', 'images', 'image', 'can', 'created_at', 'updated_at']);
         $response->assertJsonMissingPath('data');
@@ -161,7 +162,8 @@ class ToolControllerTest extends TestCase
 
         $response = $this->actingAs($creator)->getJson("/api/tools/{$tool->id}");
 
-        $response->assertJsonPath('can', ['update' => true, 'delete' => true]);
+        // The author may change and delete the tool, but never review it (not even an approved one).
+        $response->assertJsonPath('can', ['update' => true, 'delete' => true, 'review' => false]);
     }
 
     public function test_can_flags_are_true_for_an_owner_who_is_not_the_creator(): void
@@ -171,7 +173,18 @@ class ToolControllerTest extends TestCase
 
         $response = $this->actingAs($owner)->getJson("/api/tools/{$tool->id}");
 
-        $response->assertJsonPath('can', ['update' => true, 'delete' => true]);
+        $response->assertJsonPath('can', ['update' => true, 'delete' => true, 'review' => true]);
+    }
+
+    public function test_can_review_follows_the_review_policy_on_a_pending_tool(): void
+    {
+        $author = User::factory()->withRole(Role::Frontend)->create();
+        $owner = User::factory()->withRole(Role::Owner)->create();
+        $tool = $this->toolWithStatus(ToolStatus::Pending, $author);
+
+        // The two people who can open a pending tool: only the owner may review it.
+        $this->actingAs($owner)->getJson("/api/tools/{$tool->id}")->assertJsonPath('can.review', true);
+        $this->actingAs($author)->getJson("/api/tools/{$tool->id}")->assertJsonPath('can.review', false);
     }
 
     public function test_can_flags_are_false_for_someone_else(): void
@@ -182,7 +195,7 @@ class ToolControllerTest extends TestCase
         $response = $this->actingAs($other)->getJson("/api/tools/{$tool->id}");
 
         $response->assertOk();
-        $response->assertJsonPath('can', ['update' => false, 'delete' => false]);
+        $response->assertJsonPath('can', ['update' => false, 'delete' => false, 'review' => false]);
     }
 
     public function test_can_flags_are_false_for_a_member_on_a_tool_without_a_creator_and_true_for_an_owner(): void
@@ -192,8 +205,8 @@ class ToolControllerTest extends TestCase
         $member = $this->actingAs(User::factory()->withRole(Role::Pm)->create())->getJson("/api/tools/{$tool->id}");
         $owner = $this->actingAs(User::factory()->withRole(Role::Owner)->create())->getJson("/api/tools/{$tool->id}");
 
-        $member->assertJsonPath('can', ['update' => false, 'delete' => false]);
-        $owner->assertJsonPath('can', ['update' => true, 'delete' => true]);
+        $member->assertJsonPath('can', ['update' => false, 'delete' => false, 'review' => false]);
+        $owner->assertJsonPath('can', ['update' => true, 'delete' => true, 'review' => true]);
     }
 
     public function test_the_creator_can_update_a_tool_via_post_with_method_override(): void

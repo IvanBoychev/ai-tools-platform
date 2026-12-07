@@ -11,8 +11,8 @@ import {
   AUDIT_GROUPS,
   auditActionLabel,
   auditDetails,
-  formatDateTime,
 } from "@/lib/admin";
+import { formatDateTime } from "@/lib/format";
 import type { AuditLogEntry, Paginated, User } from "@/lib/types";
 
 import Pagination from "../../tools/pagination";

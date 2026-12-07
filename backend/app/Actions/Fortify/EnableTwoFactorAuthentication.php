@@ -34,7 +34,7 @@ class EnableTwoFactorAuthentication extends FortifyEnableTwoFactorAuthentication
             throw ValidationException::withMessages(['two_factor' => [
                 $this->settings->requiresTwoFactor($user)
                     ? DisableTwoFactorAuthentication::REQUIRED_MESSAGE
-                    : 'Двуфакторната защита вече е включена. За да я смените, първо я изключете.',
+                    : 'Двуфакторната защита вече е включена. За да я смениш, първо я изключи.',
             ]]);
         }
 

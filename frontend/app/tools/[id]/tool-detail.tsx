@@ -11,10 +11,12 @@ import { useRequireAuth } from "@/app/use-require-auth";
 import { Button } from "@/components/ui/button";
 import { RoleTag, Tag } from "@/components/ui/tag";
 import { api, ApiError, UnauthenticatedError } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import type { Tool } from "@/lib/types";
 
 import { ErrorBox, Loading, NotFound } from "../status-views";
 import DeleteTool from "./delete-tool";
+import FeedbackSection, { isFeedbackOpen } from "./feedback/feedback-section";
 import ReviewBanner from "./review-banner";
 
 type DetailError = "not-found" | "network" | "other";
@@ -24,6 +26,12 @@ type DetailResult = {
   id: string;
   tool: Tool | null;
   error: DetailError | null;
+  /**
+   * True from the moment the page is hidden (or about to reload) until the next answer lands: what is
+   * on screen is the last known state, which may be out of date (the tool may have gone back to
+   * review since). Things that must not ask the API about a possibly-changed tool wait for `false`.
+   */
+  stale: boolean;
 };
 
 function toDetailError(error: unknown): DetailError {
@@ -31,10 +39,6 @@ function toDetailError(error: unknown): DetailError {
     return error.status === 404 ? "not-found" : "other";
   }
   return "network";
-}
-
-function formatDate(value: string): string {
-  return new Date(value).toLocaleDateString("bg-BG");
 }
 
 /** Keyboard focus for links that wrap a tag or sit inside text. */
@@ -62,7 +66,7 @@ export default function ToolDetail() {
       .get<Tool>(`/api/tools/${id}`)
       .then((tool) => {
         if (!cancelled) {
-          setResult({ id: key, tool, error: null });
+          setResult({ id: key, tool, error: null, stale: false });
         }
       })
       .catch((error: unknown) => {
@@ -72,11 +76,20 @@ export default function ToolDetail() {
         if (error instanceof UnauthenticatedError) {
           void refresh(); // status -> guest, the guard redirects to /login
         } else {
-          setResult({ id: key, tool: null, error: toDetailError(error) });
+          setResult({
+            id: key,
+            tool: null,
+            error: toDetailError(error),
+            stale: false,
+          });
         }
       });
     return () => {
       cancelled = true;
+      // Hidden (Cache Components keeps the page) or reloading: the tool on screen is now "last known".
+      setResult((previous) =>
+        previous === null ? previous : { ...previous, stale: true },
+      );
     };
   }, [status, id, validId, key, refresh]);
 
@@ -108,7 +121,8 @@ export default function ToolDetail() {
   }
 
   const tool = current.tool;
-  const viewerIsOwner = user?.role.value === "owner";
+  // The review buttons follow the API's own rule (`ToolPolicy::review`), not the role name.
+  const canReview = tool.can.review;
 
   return (
     <article className="flex flex-col gap-8">
@@ -122,12 +136,12 @@ export default function ToolDetail() {
 
       {/* Reading column: max 70ch. */}
       <div className="flex max-w-[70ch] flex-col gap-8">
-        {viewerIsOwner && <ReviewMessages review={review} />}
+        {canReview && <ReviewMessages review={review} />}
         {user && (
           <ReviewBanner
             tool={tool}
             viewerId={user.id}
-            viewerIsOwner={viewerIsOwner}
+            canReview={canReview}
             review={review}
           />
         )}
@@ -278,6 +292,13 @@ export default function ToolDetail() {
             ))}
           </ul>
         </section>
+      )}
+
+      {/* Not while the tool is stale: an author's edit sends an approved tool back to review, and the
+          comments of a tool that is not approved any more answer 422 (a console error). The section
+          appears when this visit's answer is in, and then starts from a fresh list. */}
+      {user && !current.stale && isFeedbackOpen(tool) && (
+        <FeedbackSection key={tool.id} tool={tool} viewerId={user.id} />
       )}
     </article>
   );

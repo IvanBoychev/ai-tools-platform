@@ -84,7 +84,7 @@ class UserTwoFactorResetTest extends TestCase
 
         $this->reset($owner, $owner)
             ->assertForbidden()
-            ->assertJsonFragment(['message' => 'Не можете да нулирате собствената си двуфакторна защита.']);
+            ->assertJsonFragment(['message' => 'Не можеш да нулираш собствената си двуфакторна защита.']);
 
         $this->assertSame($before, $this->twoFactorStateOf($owner));
         $this->assertDatabaseCount('audit_logs', 0);

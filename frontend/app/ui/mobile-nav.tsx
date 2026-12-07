@@ -3,7 +3,7 @@
 import { MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useAuth } from "@/app/auth-provider";
 import NavBadge from "@/app/ui/nav-badge";
@@ -32,6 +32,7 @@ const linkBase =
 export function MobileNavView({ pathname }: { pathname: string | null }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
   // Exact match: /profile/security has its own entry and must not mark „Профил“ as current too.
   const profileActive = pathname === "/profile";
   const securityActive =
@@ -52,12 +53,20 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
             variant="ghost"
             size="icon"
             aria-label="Меню"
-            className="size-12 text-text-on-color hover:bg-layer-hover/10"
+            className="size-12 text-text-on-color hover:bg-shell-hover"
           >
             <MenuIcon aria-hidden />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left">
+        <SheetContent
+          side="left"
+          // Radix focuses the first *tabbable* element it finds and skips links, so focus used to
+          // land on the theme radio at the bottom. Start on the first nav link instead (Carbon audit S1).
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            firstLinkRef.current?.focus();
+          }}
+        >
           <SheetHeader>
             <SheetTitle>Меню</SheetTitle>
             <span className="text-body-compact text-text-primary">
@@ -77,11 +86,12 @@ export function MobileNavView({ pathname }: { pathname: string | null }) {
           <SheetBody>
             <nav aria-label="Основно меню">
               <ul>
-                {navItemsFor(user.role.value).map((item) => {
+                {navItemsFor(user.role.value).map((item, index) => {
                   const active = pathname !== null && isActive(pathname, item.href);
                   return (
                     <li key={item.href}>
                       <Link
+                        ref={index === 0 ? firstLinkRef : undefined}
                         href={item.href}
                         onClick={close}
                         aria-current={active ? "page" : undefined}

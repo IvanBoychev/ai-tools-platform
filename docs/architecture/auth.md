@@ -16,7 +16,7 @@ TOTP through Fortify (`Features::twoFactorAuthentication(['confirm' => true, 'co
 
 **Login with a confirmed 2FA**
 1. `POST /login` with the right password → `200 {"two_factor": true}`; the user id waits in the session (`login.id`), nobody is logged in yet. A wrong password is the usual 422 (and `auth.login_failed`).
-2. `POST /two-factor-challenge` with `{code}` or `{recovery_code}` → `204` and the user is logged in. Wrong code → `422` (`errors.code` / `errors.recovery_code`). 5 tries per minute per user, then `429` with `Retry-After`, also for a correct code. Without step 1 the challenge is `422`.
+2. `POST /two-factor-challenge` with `{code}` or `{recovery_code}` → `204` and the user is logged in. Wrong code → `422` (`errors.code` / `errors.recovery_code`). 5 tries per minute per user, then `429` with `Retry-After`, also for a correct code. Without step 1 the challenge is `422`. If the owner reset the user's 2FA after step 1 (or the user has only an unconfirmed setup), the challenge ends with `409 {"message": "Двуфакторната защита е нулирана. Влез отново.", "code": "two_factor_reset"}` (`App\Http\Requests\TwoFactorLoginRequest`), the stored `login.id` is dropped, and the frontend returns to the login form (email kept, password field focused).
 3. An accepted TOTP code cannot be used again (Fortify caches it for the window). A recovery code is replaced by a new one when used.
 
 **Setup** (all behind `password.confirm`, answer `423` without a password confirmation in the last 15 minutes: `POST /user/confirm-password {password}` → `201`, 5 wrong passwords per minute per user, then `429`):
@@ -45,6 +45,8 @@ TOTP through Fortify (`Features::twoFactorAuthentication(['confirm' => true, 'co
 **`/profile/security`.** Status; „Включи“ → QR (`<img src="data:image/svg+xml;base64,…">`, never inline SVG) and the key in a read-only field → code → 8 recovery codes shown once (copy, download `.txt`, „Записах ги“ unlocks „Готово“). „Нови кодове“ and „Изключи“ ask first (alertdialog, focus on „Отказ“); „Изключи“ is hidden with an explanation when 2FA is required. The recovery codes live only in this page's state and are dropped on „Готово“ and when the page is left. After a setup the user **had to do** („Готово“), they are taken on to `/dashboard`.
 
 **CORS.** The browser calls Fortify's routes cross-origin too, and they are outside `api/*`: `config/cors.php` lists `two-factor-challenge` and `user/*`. `Tests\Feature\Http\CorsTest` walks the Fortify routes and fails when one is not covered.
+
+**Always JSON (Day 5, Stage 2).** Every path in `config/cors.php` (= every path the browser calls) answers JSON even without `Accept: application/json` (`App\Http\Middleware\ForceJsonResponse`, first in the global stack). Fortify's redirect branches and `password.confirm` would otherwise be a 500 (`route('two-factor.login')` and `route('password.confirm')` do not exist with `views => false`) or a redirect to a page that is not there. The SPA always sent the header, so nothing changes for it; curl, a form post or a probe now get the same status codes as the JSON request. A path added to `cors.php` is forced to JSON too; `AuthRoutesAnswerJsonTest` fails for a route that is in neither list.
 
 ## Related decisions
 Why cookie auth instead of tokens, headless Fortify, and the CORS setup (single fixed origin, `max_age` 0): see [`docs/decisions.md`](../decisions.md). Original spec: [`docs/specs/day-1-auth-and-roles.md`](../specs/day-1-auth-and-roles.md).

@@ -50,7 +50,7 @@ class EnsureUserHasRoleTest extends TestCase
         $this->actingAs(User::factory()->withRole(Role::Qa)->create())
             ->getJson('/api/_role-probe/owner')
             ->assertForbidden()
-            ->assertJsonPath('message', 'Нямате достъп до тази част от приложението.'); // not exact: debug mode adds trace keys
+            ->assertJsonPath('message', 'Нямаш достъп до тази част от приложението.'); // not exact: debug mode adds trace keys
     }
 
     public function test_a_guest_gets_401(): void

@@ -34,8 +34,11 @@ export default function LoginForm() {
   const router = useRouter();
   const { status, user, refresh } = useAuth();
   const [step, setStep] = useState<"credentials" | "challenge">("credentials");
-  // Coming back from the challenge: the email field takes the focus the vanished button had.
-  const [returned, setReturned] = useState(false);
+  // Coming back from the challenge: the field named here takes the focus the vanished button had.
+  const [focus, setFocus] = useState<"email" | "password" | null>(null);
+  // The email typed in the password step, kept only while the challenge is open, so the form that
+  // replaces it after a 2FA reset can offer it again. The password is never kept.
+  const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -47,6 +50,19 @@ export default function LoginForm() {
     }
   }, [status, user, router]);
 
+  // Cache Components keeps /login alive, hidden, with its state, and cleans effects up when it is
+  // hidden. Leaving the page drops what it holds for a person: the typed email, the 2FA-reset alert
+  // and an open challenge step, so a guest who comes back (or the next person on a shared computer)
+  // starts with an empty form. Nothing else is kept: the password never was.
+  useEffect(() => {
+    return () => {
+      setStep("credentials");
+      setFocus(null);
+      setEmail("");
+      setError(null);
+    };
+  }, []);
+
   /** Both steps end here: read the user, reset this (possibly kept-alive) page, move on. */
   async function finishLogin(form: HTMLFormElement | null) {
     const current = await refresh();
@@ -54,7 +70,8 @@ export default function LoginForm() {
     // typed password and the step explicitly.
     form?.reset();
     setStep("credentials");
-    setReturned(false);
+    setFocus(null);
+    setEmail("");
     router.replace(current ? homeFor(current) : "/dashboard");
   }
 
@@ -73,6 +90,7 @@ export default function LoginForm() {
       if (result?.two_factor) {
         // Right password, nobody is logged in yet: ask for the code. The password field leaves
         // the page with this form.
+        setEmail(String(data.get("email") ?? ""));
         setStep("challenge");
         return;
       }
@@ -90,8 +108,16 @@ export default function LoginForm() {
         onSuccess={() => finishLogin(null)}
         onBack={() => {
           setStep("credentials");
-          setReturned(true);
+          setFocus("email");
+          setEmail("");
           setError(null);
+        }}
+        onReset={() => {
+          // The owner reset this account's 2FA after the password step: the same email logs in
+          // again with the password alone, so keep it, leave the password empty and put the focus there.
+          setStep("credentials");
+          setFocus("password");
+          setError("Двуфакторната защита е нулирана. Влез отново.");
         }}
       />
     );
@@ -111,8 +137,9 @@ export default function LoginForm() {
           type="email"
           name="email"
           autoComplete="email"
+          defaultValue={email}
           required
-          autoFocus={returned}
+          autoFocus={focus === "email"}
         />
       </Field>
 
@@ -122,6 +149,7 @@ export default function LoginForm() {
           name="password"
           autoComplete="current-password"
           required
+          autoFocus={focus === "password"}
         />
       </Field>
 

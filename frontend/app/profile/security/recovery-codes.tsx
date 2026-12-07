@@ -46,7 +46,10 @@ export default function RecoveryCodes({
       await navigator.clipboard.writeText(codes.join("\n"));
       toast.success("Кодовете са копирани.");
     } catch {
-      toast.error("Копирането не успя. Маркирай кодовете и ги копирай ръчно.");
+      // It carries an instruction, so it stays until the user closes it (Carbon audit S2).
+      toast.error("Копирането не успя. Маркирай кодовете и ги копирай ръчно.", {
+        duration: Infinity,
+      });
     }
   }
 
@@ -78,7 +81,8 @@ export default function RecoveryCodes({
         </p>
       </div>
 
-      <Tile className="p-6">
+      {/* Sits inside the security tile (`layer`), so it takes the next step: `layer-2`. */}
+      <Tile className="bg-layer-2 p-6">
         <ul
           aria-label="Кодове за възстановяване"
           className="grid gap-x-8 gap-y-2 font-mono text-body sm:grid-cols-2"

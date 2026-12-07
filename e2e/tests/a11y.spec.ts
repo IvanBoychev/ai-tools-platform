@@ -1,5 +1,5 @@
 import { allowErrors, expect, GUEST_SESSION_PROBE, test } from '../support/fixtures';
-import { checkA11y } from '../support/a11y';
+import { checkA11y, checkHeadingOrder } from '../support/a11y';
 import { ApiClient } from '../support/api';
 import { createPageTool, deletePageTool, openPage, PAGES } from '../support/pages';
 import { emulateScheme, expectTheme, type Scheme } from '../support/theme';
@@ -76,6 +76,22 @@ test.describe('accessibility (axe: serious + critical)', () => {
   test.afterAll(async () => {
     await deletePageTool(tool.id);
   });
+
+  // Heading levels do not depend on the theme: light only.
+  for (const spec of PAGES) {
+    test.describe(`${spec.key} / heading order`, () => {
+      test.use({
+        storageState: spec.guest ? { cookies: [], origins: [] } : authFile('owner'),
+        expectedConsoleErrors: spec.guest ? allowErrors(GUEST_SESSION_PROBE) : allowErrors(),
+      });
+
+      test('has no skipped heading level', async ({ page }) => {
+        await emulateScheme(page, 'light');
+        await openPage(page, spec, tool);
+        await checkHeadingOrder(page);
+      });
+    });
+  }
 
   for (const spec of PAGES) {
     for (const scheme of SCHEMES) {

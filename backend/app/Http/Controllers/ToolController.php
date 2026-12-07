@@ -11,10 +11,12 @@ use App\Http\Resources\ToolListResource;
 use App\Http\Resources\ToolResource;
 use App\Models\Tag;
 use App\Models\Tool;
+use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\CacheInvalidator;
 use Closure;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
@@ -27,8 +29,8 @@ use Throwable;
 
 /**
  * Authorization lives in `ToolPolicy` and is applied by the `can` middleware in routes/api.php.
- * Which tools a user can see is `Tool::visibleTo()`: the list applies it here, and the `{tool}`
- * route binding applies it to show, update and delete (a hidden tool is a 404).
+ * Which tools a user can open is `Tool::visibleTo()`: the `{tool}` route binding applies it to
+ * show, update and delete (a hidden tool is a 404). The list is a separate rule: see `index()`.
  */
 class ToolController extends Controller
 {
@@ -36,7 +38,9 @@ class ToolController extends Controller
 
     /**
      * Newest first, 12 per page. Filters combine with AND and only take one value each.
-     * Only tools the user may see (approved ones and their own; the owner sees all).
+     *
+     * The catalogue is approved tools only, for everyone including the owner (Day 5, D2).
+     * `mine=1` is the caller's own tools in any status (the profile page). Absent or `0` = the catalogue.
      */
     public function index(ToolIndexRequest $request): AnonymousResourceCollection
     {
@@ -44,16 +48,20 @@ class ToolController extends Controller
         $role = $request->validated('role');
         $category = $request->validated('category');
         $tag = $request->validated('tag');
-        $mine = $request->boolean('mine'); // absent or 0 = no effect
+        $mine = $request->boolean('mine');
 
         $tools = Tool::query()
-            ->visibleTo($request->user())
             ->with(['categories', 'roles', 'images'])
+            ->withRatingSummary($request->user()) // average, count and the caller's own rating: no query per row
+            ->when(
+                $mine,
+                fn ($query) => $query->createdBy($request->user()),
+                fn ($query) => $query->approved(),
+            )
             ->when($search !== null, fn ($query) => $query->nameContains($search))
             ->when($role !== null, fn ($query) => $query->recommendedFor(Role::from($role)))
             ->when($category !== null, fn ($query) => $query->inCategory($category))
             ->when($tag !== null, fn ($query) => $query->taggedWith($tag))
-            ->when($mine, fn ($query) => $query->createdBy($request->user()))
             ->latest()
             ->orderByDesc('id') // stable order when timestamps are equal
             ->paginate(self::PER_PAGE)
@@ -88,12 +96,12 @@ class ToolController extends Controller
             });
         });
 
-        return $this->resourceFor($tool)->response()->setStatusCode(Response::HTTP_CREATED);
+        return $this->resourceFor($tool, $request->user())->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
-    public function show(Tool $tool): ToolResource
+    public function show(Request $request, Tool $tool): ToolResource
     {
-        return $this->resourceFor($tool);
+        return $this->resourceFor($tool, $request->user());
     }
 
     /**
@@ -156,7 +164,7 @@ class ToolController extends Controller
         // Only after the commit: if the transaction had failed, the old files must still exist.
         Storage::disk('public')->delete($removedPaths);
 
-        return $this->resourceFor($tool);
+        return $this->resourceFor($tool, $request->user());
     }
 
     public function destroy(Tool $tool, AuditLogger $audit, CacheInvalidator $cache): Response
@@ -294,7 +302,7 @@ class ToolController extends Controller
         }
 
         $tags = $tool->tags()->sync(array_map(
-            fn (string $name): int => Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name])->id,
+            fn (string $name): int => $this->tagFor($name)->id,
             $validated['tags'] ?? [],
         ));
 
@@ -305,8 +313,26 @@ class ToolController extends Controller
         return $changed;
     }
 
-    private function resourceFor(Tool $tool): ToolResource
+    /**
+     * The tag for a submitted name: matched by slug ("claude" reuses "Claude"), else by exact name, else created.
+     *
+     * The name lookup covers a stored tag whose name matches but whose slug differs: creating one would hit
+     * the unique name, and answering with an error would confirm that a tag exists even when it only sits on
+     * hidden tools (security review of Day 5 Stage 2b, L1). Reusing it reveals nothing.
+     */
+    private function tagFor(string $name): Tag
     {
-        return new ToolResource($tool->load(['creator', 'categories', 'tags', 'roles', 'images']));
+        $slug = Str::slug($name);
+
+        return Tag::query()->where('slug', $slug)->first()
+            ?? Tag::query()->where('name', $name)->first()
+            ?? Tag::firstOrCreate(['slug' => $slug], ['name' => $name]);
+    }
+
+    private function resourceFor(Tool $tool, User $viewer): ToolResource
+    {
+        return new ToolResource(
+            $tool->load(['creator', 'categories', 'tags', 'roles', 'images'])->loadRatingSummaryFor($viewer),
+        );
     }
 }

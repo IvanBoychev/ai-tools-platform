@@ -42,7 +42,7 @@ class CurrentUserControllerTest extends TestCase
         $response = $this->get('/api/tools/1', ['Accept' => 'text/html']);
 
         $response->assertUnauthorized();
-        $response->assertJson(['message' => 'Unauthenticated.']);
+        $response->assertJson(['message' => 'Не си влязъл в профила си.']);
     }
 
     #[DataProvider('roles')]

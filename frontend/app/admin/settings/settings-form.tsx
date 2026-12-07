@@ -84,7 +84,7 @@ export default function SettingsForm() {
       await api.put<AdminSettings>("/api/admin/settings", {
         two_factor_policy: value,
       });
-      toast.success("Настройките са запазени");
+      toast.success("Настройките са запазени.");
       setSelected(null);
       reload();
     } catch (caught) {

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Tool;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * Any logged-in user may browse and add tools; only the creator or an `owner`
@@ -46,6 +47,30 @@ class ToolPolicy
     public function review(User $user, Tool $tool): bool
     {
         return $user->isOwner();
+    }
+
+    /**
+     * Rate (or remove the rating of) a tool: anyone who can see it, except its author, so nobody
+     * promotes their own tool (Day 5, D3). The owner may rate other people's tools, not their own.
+     * Whether the tool is approved is a 422 (`RequiresApprovedTool`), not a policy answer.
+     */
+    public function rate(User $user, Tool $tool): Response
+    {
+        if ($tool->isCreatedBy($user)) {
+            return Response::deny('Не можеш да оценяваш собствения си инструмент.');
+        }
+
+        // A hidden tool never gets here (the `{tool}` binding is a 404 first); this is the second line of defence.
+        return $tool->isVisibleTo($user) ? Response::allow() : Response::deny();
+    }
+
+    /**
+     * Read and write comments on a tool: anyone who can see it, its author included (to answer
+     * questions). Whether the tool is approved is a 422 (`RequiresApprovedTool`).
+     */
+    public function comment(User $user, Tool $tool): bool
+    {
+        return $tool->isVisibleTo($user);
     }
 
     public function update(User $user, Tool $tool): bool

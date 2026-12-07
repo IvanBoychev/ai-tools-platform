@@ -24,14 +24,4 @@ class ToolRoleFactory extends Factory
             'role' => Role::Frontend,
         ];
     }
-
-    /**
-     * Recommend the tool for a specific role.
-     */
-    public function forRole(Role $role): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'role' => $role,
-        ]);
-    }
 }

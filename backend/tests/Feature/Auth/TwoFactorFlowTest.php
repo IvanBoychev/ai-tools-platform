@@ -194,7 +194,7 @@ class TwoFactorFlowTest extends TestCase
         $this->postJson('/two-factor-challenge', ['code' => '000000'])
             ->assertTooManyRequests()
             ->assertHeader('Retry-After')
-            ->assertJsonFragment(['message' => 'Твърде много опити. Опитайте отново след 60 сек.']);
+            ->assertJsonFragment(['message' => 'Твърде много опити. Опитай отново след 60 сек.']);
         // The lock holds for the right code too.
         $this->postJson('/two-factor-challenge', ['code' => $this->totp()])->assertTooManyRequests();
         $this->assertGuest();
