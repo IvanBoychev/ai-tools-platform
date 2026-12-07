@@ -166,7 +166,7 @@ Read with `CLAUDE.md`, `docs/decisions.md` and `docs/specs/day-3-ui.md`.
 **Commit:** `feat: 2FA login challenge and security settings UI`
 
 ## Stage 4: admin panel UI (effort medium, Boost off)
-New UI, so: optionally connect the **Carbon MCP** (`claude/carbon-mcp.md`) for Data table, Tag and Notification guidance. Principles only, our tokens.
+New UI, so: optionally connect the **Carbon MCP** (project note outside the repo) for Data table, Tag and Notification guidance. Principles only, our tokens.
 - Nav item „Администрация“ (owner) with the pending count. `/admin` with sub-navigation as links:
   - **Чакащи (N)**: queue with name, author + role tag, category, date, link to detail; „Одобри“ and „Откажи“. „Откажи“ opens a dialog with a required reason (≤ 500, counter).
   - **Инструменти**: table (md+) / stacked list (below md): Име, Категория, Автор, Роля, Статус, Обновен. Filters status/category/role in the URL (same pattern as `/tools`).

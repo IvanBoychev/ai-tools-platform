@@ -1,4 +1,4 @@
-# e2e: Playwright smoke tests
+# e2e: Playwright test suite
 
 Browser tests for the main flows (login per role, invalid login, create → find → delete a tool, edit/delete permissions). Chromium only.
 
@@ -6,7 +6,7 @@ Browser tests for the main flows (login per role, invalid login, create → find
 
 ## Prerequisites
 
-- Node 20 or newer on the host.
+- Node 24 on the host (the same major as the frontend container).
 - **The stack must be running.** The config does not start the app (no `webServer`); if it is down, the run stops at once with "Stack is not running".
 - The database must be seeded (users and categories).
 
@@ -66,6 +66,15 @@ Every test imports `test` from `support/fixtures.ts`, not from `@playwright/test
 - A context created by hand (`browser.newContext`) is not covered automatically: use `guardContext(context, testInfo)` and `await guard.finish()`.
 - Log in with `gotoLogin(page)` / `submitCredentials(page, email)` (they wait for the guest probe). Since Day 4 the login form keeps „Вход“ disabled until that probe has answered, so the CSRF token is always fetched after it (no 419 + retry any more); the wait stays as a guard.
 
+## Other specs
+
+- `tests/home.spec.ts`: `/` redirects (guest → `/login`, user → their home).
+- `tests/not-found.spec.ts`: the Bulgarian 404 page.
+- `tests/status-visibility.spec.ts`: who sees a pending or rejected tool (author, owner, others; 404 for hidden ones) and the approved-only catalogue.
+- `tests/admin-settings-draft.spec.ts`: the unsaved draft on `/admin/settings` is reset when you leave and come back.
+- `tests/tools.spec.ts`: create → find → edit → delete a tool, and the edit/delete permissions.
+- `tests/navigation.spec.ts`, `tests/a11y.spec.ts`, `tests/a11y-overlays.spec.ts`: role-based nav, theme, axe scans.
+
 ## Two-factor authentication (Day 4, Stage 3b)
 
 The seeded owner has a confirmed 2FA with the fixed, public dev secret `AITOOLSDEVOWNER2` (`UserSeeder::OWNER_TOTP_SECRET`; override with `E2E_OWNER_TOTP_SECRET`). `docker compose exec backend php artisan db:seed --class=UserSeeder` puts every account back into its seed 2FA state (the owner on; nobody else).
@@ -87,8 +96,11 @@ The seeded owner has a confirmed 2FA with the fixed, public dev secret `AITOOLSD
   - **From the list:** `/admin/tools?status=…&q=…` → the name links to the tool page → approve, takedown (with a reason), approve again; the banner copy differs for the owner and the author.
   - **Access:** the owner sees „Администрация“ and its sub-navigation; `qa` does not, and `/admin` shows the 403 view (declared 403).
   - **`/users`:** `twofa@qa.local` turns 2FA on in the test's own page; the owner (second browser) resets it with „Нулирай 2FA“ (alertdialog focuses „Отказ“; never offered for oneself). Whether the password dialog appears depends on whether the shared owner session confirmed its password in the last 15 minutes, so `confirmPasswordIfAsked` handles both and the 423 is declared. **Reset under an open challenge (Day 5 Stage 2):** a third, guest browser of the same user stops at the code step before the owner resets; its code afterwards (any value, there is no secret) gets 409 `two_factor_reset` (declared), the challenge disappears and the login form returns with the alert „Двуфакторната защита е нулирана. Влез отново.“, the email prefilled, the password empty and focused; typing the password logs in (3 `twofa@qa.local` logins in this test, the limit is 5 per minute).
+## Ratings and comments (Day 5, Stage 4b)
+
 - `tests/feedback.spec.ts` (Day 5 Stage 4b, ratings and comments; 29 tests). **Every test creates its own approved tool** (`createApprovedTool` in `support/pages.ts`: `frontend` creates it, the owner approves it through the API) and deletes it in `afterEach`; it never rates or comments on a seeded tool. Covers: the rating line on cards and the dashboard (text + `sr-only` sentence); rate, change with the arrow keys, the plural, remove; the author's view (no widget); a pending tool has no section and sends no request to `/comments` (author and owner); comment form (counter, line breaks, whitespace-only refused, a `<script>`/`<img onerror>` comment shown as text and nothing runs); „Покажи още“ with 21 comments; 375 px overflow; inline edit (focus, „(редактиран)“, Esc/„Отказ“, unchanged text sends nothing, one edit at a time); delete dialog (focus on „Отказ“, focus to the heading afterwards); the owner moderating (audit row with the tool name and ids, never the text); a comment without an author („Изтрит потребител“, response mocked); 429/422/404/500 answers mocked with `page.route` and declared with `allowErrors`; drafts, an open edit and an open dialog gone after goBack/goForward; a tool that goes back to review while its page is hidden shows no section and asks for no comments. **Creating comments is limited to 10 a minute per user**: the groups use different viewers (qa, pm, designer, backend, owner, frontend), and `ApiClient.addComment` waits out one `Retry-After` instead of failing.
-- `tests/a11y-overlays.spec.ts` also scans, on a prepared `frontend`-authored tool with a rating and two comments (owner session): the **feedback section**, the **open inline edit** and the **delete alertdialog**, light and dark.- `tests/a11y.spec.ts` also scans the four admin pages (`PAGES` in `support/pages.ts`) and the **queue with the reject dialog open**, each in light and dark.
+- `tests/a11y-overlays.spec.ts` also scans, on a prepared `frontend`-authored tool with a rating and two comments (owner session): the **feedback section**, the **open inline edit** and the **delete alertdialog**, light and dark.
+- `tests/a11y.spec.ts` also scans the four admin pages (`PAGES` in `support/pages.ts`) and the **queue with the reject dialog open**, each in light and dark.
 - `tests/two-factor-policy.spec.ts` (project `policy`, last) also saves the 2FA policy through `/admin/settings` and checks the audit row. Saving a policy of `all` is deliberately not in the main project.
 
 ## Screenshots (not part of `npm test`)

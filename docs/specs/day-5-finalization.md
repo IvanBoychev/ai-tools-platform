@@ -53,7 +53,7 @@ Carried over from Day 4: guest home redirect and approved-only catalogue (Stage 
 
 **D6. Documentation language: English.** README, `docs/`, `SECURITY.md`, prompts and the GitHub repo description are in English. UI copy stays Bulgarian; where the docs name a UI element, give the Bulgarian label with a short English gloss, e.g. „Администрация“ (Admin).
 
-**D7. Carbon compliance check of the whole frontend** with the IBM Carbon MCP server (setup and limits in the project note `claude/carbon-mcp.md`, summarised in Stage 3). Read-only audit first, report in `docs/carbon-audit.md`, then fixes in a separate step. Carbon stays a source of principles and tokens: **no `@carbon/*` packages, no generated Carbon React components.**
+**D7. Carbon compliance check of the whole frontend** with the IBM Carbon MCP server (setup and limits in a project note outside the repo, summarised in Stage 3). Read-only audit first, report in `docs/carbon-audit.md`, then fixes in a separate step. Carbon stays a source of principles and tokens: **no `@carbon/*` packages, no generated Carbon React components.**
 - **Order:** the audit and fixes (Stage 3) run **before** the new ratings/comments UI (Stage 4b), so the new UI is built on corrected tokens and components and follows Carbon guidance from the first line.
 - The MCP server is set up once before Stage 3, enabled for Stages 3 and 4b, disabled with `/mcp` for backend stages (4a) and after 4b.
 

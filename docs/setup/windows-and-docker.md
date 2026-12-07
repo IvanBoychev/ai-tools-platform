@@ -3,7 +3,7 @@
 Host: Windows, Docker Desktop (per-user install) with the WSL 2 backend.
 
 - The project path contains a space (`D:\Web Dev\ai-tools-platform`). Always quote paths in shell commands.
-- Claude Code runs shell commands through Git Bash. `docker compose` commands are identical in PowerShell.
+- Claude Code runs shell commands through PowerShell here; `docker compose` commands are the same in any shell.
 - `.gitattributes` enforces LF line endings. CRLF breaks scripts inside the Linux containers.
 - `vendor/` and `node_modules/` live in Docker named volumes, not on the Windows disk (for performance).
 - Next.js dev server runs with `--webpack` + `WATCHPACK_POLLING=true`. Turbopack (the Next.js 16 default) does not detect file changes on Windows bind mounts. Do not remove `--webpack` from the compose command.
