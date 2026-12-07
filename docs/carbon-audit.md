@@ -273,7 +273,7 @@ S3, S9, C1, C2 are not done: one line each in the Day 5 backlog of `docs/decisio
 
 ### 12.2 What Carbon said, and what is ours
 
-- **Fetched** (notification usage, style and accessibility pages): toasts come "from the top right", "should always be easily dismissed", may have a close button and may time out (example 5 s); no rule for error toasts; Esc closes a dismissible notification. The accessibility page says toasts "do not receive focus": we deliberately make the persistent error toast keyboard-reachable (decisions entry). Placement **is stated**, so the "keep bottom-right, mark unverified" fallback did not apply. Not stated: position relative to the UI shell header, so the 56 px top offset is our choice.
+- **Fetched** (notification usage, style and accessibility pages): toasts come "from the top right", "should always be easily dismissed", may have a close button and may time out (example 5 s); no rule for error toasts; Esc closes a dismissible notification. The accessibility page says toasts "do not receive focus", i.e. a toast must not take focus on its own. Ours never does; the persistent error toast is only reachable when the user asks for it (Alt+T), so it can be dismissed with the keyboard (decisions entry). This is in line with Carbon, not a deviation. Placement **is stated**, so the "keep bottom-right, mark unverified" fallback did not apply. Not stated: position relative to the UI shell header, so the 56 px top offset is our choice.
 - **Verified values used:** letter-spacing 0.32 / 0.16 px, `$overlay` rgba(0,0,0,0.6).
 - **Our values (not Carbon):** `--shell-hover` white 12 %, toast offset, 32 px close button.
 
