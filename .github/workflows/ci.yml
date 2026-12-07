@@ -36,6 +36,7 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      # Parity with docker-compose.yml only: the tests use the array cache store, nothing reads Redis.
       redis:
         image: redis:8-alpine
         ports:

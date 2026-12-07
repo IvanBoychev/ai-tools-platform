@@ -7,7 +7,7 @@ Host: Windows, Docker Desktop (per-user install) with the WSL 2 backend.
 - `.gitattributes` enforces LF line endings. CRLF breaks scripts inside the Linux containers.
 - `vendor/` and `node_modules/` live in Docker named volumes, not on the Windows disk (for performance).
 - Next.js dev server runs with `--webpack` + `WATCHPACK_POLLING=true`. Turbopack (the Next.js 16 default) does not detect file changes on Windows bind mounts. Do not remove `--webpack` from the compose command.
-- The root `.env` (Compose) and `backend/.env` (Laravel) both hold DB credentials and must stay in sync.
+- DB credentials live only in the root `.env`; Compose passes `DB_USERNAME`/`DB_PASSWORD` into the backend container, where they win over `backend/.env` (which must not set them). MySQL reads them only when its volume is first created.
 
 ## Permission errors in `storage/` or `bootstrap/cache`
 Symptoms: e.g. HTTP 500, `tempnam(): file created in the system's temporary directory`.

@@ -10,7 +10,7 @@ Do the steps in order and verify each one before moving on.
 So we create each app in `/tmp` inside the container and copy it over. Dependencies land in the volumes, and the source code lands on the Windows disk.
 
 ## 1. Compose environment file
-Copy `.env.example` to `.env` and set `DB_PASSWORD` and `DB_ROOT_PASSWORD`.
+Copy `.env.example` to `.env` and set `DB_PASSWORD` and `DB_ROOT_PASSWORD`. These are the only DB credentials in the project: Compose gives them to MySQL and to the backend container.
 
 ## 2. Build the PHP image
 ```bash
@@ -25,7 +25,7 @@ docker compose run --rm --no-deps backend sh -c "composer create-project laravel
 Expected: `backend/` contains `artisan`, `app/`, `routes/`, `.env`, etc.
 
 ## 4. Point Laravel at MySQL and Redis
-In `backend/.env` set the following (`DB_*` values must match the root `.env`):
+In `backend/.env` set the following (do NOT set `DB_USERNAME`/`DB_PASSWORD`: Compose passes them from the root `.env`; `backend/.env.example` already has these defaults):
 ```
 APP_URL=http://localhost:8201
 
@@ -33,8 +33,6 @@ DB_CONNECTION=mysql
 DB_HOST=mysql
 DB_PORT=3306
 DB_DATABASE=ai_tools
-DB_USERNAME=ai_tools
-DB_PASSWORD=<same as root .env>
 
 REDIS_CLIENT=phpredis
 REDIS_HOST=redis
@@ -76,4 +74,4 @@ Expected: `pong`
 ## Troubleshooting
 - `docker compose logs -f <service>` shows a service's logs.
 - `entrypoint.sh: not found` or `\r` errors → the file has CRLF line endings; convert it to LF and rebuild.
-- Port already in use → change the port in the root `.env` and run `docker compose up -d` again.
+- Port already in use → change the port in the root `.env` and run `docker compose up -d` again. The ports 8200/8201 are effectively fixed, though: they are also hardcoded in `backend/.env` (`FRONTEND_URL`, `SANCTUM_STATEFUL_DOMAINS`, `APP_URL`), `e2e/` (`playwright.config.ts`, `global-setup.ts`, `support/api.ts`), `.github/workflows/ci.yml`, the CORS/auth tests and the docs; changing one means changing all of them.
