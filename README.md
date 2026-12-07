@@ -56,6 +56,8 @@ flowchart LR
 | `mysql` | `localhost:3307` | `mysql:3306` |
 | `redis` | not published | `redis:6379` |
 
+The published ports are bound to `127.0.0.1` only: the app and the database are reachable from this computer, **not from other devices** on your network (the example database passwords are public, so MySQL must not be open to the LAN). `docker compose ps` shows them as `127.0.0.1:8200->3000/tcp` and so on.
+
 ## Reviewer quick start
 
 This section takes you from a fresh clone to a logged-in session. You need nothing else.
@@ -64,7 +66,7 @@ This section takes you from a fresh clone to a logged-in session. You need nothi
 
 - **Git**.
 - **Docker Desktop** (a recent version with Docker Compose v2; tested with Docker 29). On Windows use the **WSL 2 backend** (Docker Desktop → Settings → General → "Use the WSL 2 based engine").
-- **Free ports 8200, 8201 and 3307.** 8200 and 8201 are effectively fixed (they are also used by the CORS and Sanctum settings and by the e2e tests); 3307 can be changed with `MYSQL_HOST_PORT` in `.env`.
+- **Free ports 8200, 8201 and 3307** on `127.0.0.1`. 8200 and 8201 are effectively fixed (they are also used by the CORS and Sanctum settings and by the e2e tests); 3307 can be changed with `MYSQL_HOST_PORT` in `.env`.
 - A few GB of free disk space for the images and dependencies.
 - **Nothing else on the host.** You do **not** need PHP, Composer, Node or MySQL: everything runs in containers. (Only the optional Playwright e2e tests need Node 24 on the host, see [Testing](#testing-and-ci).)
 
@@ -412,6 +414,7 @@ CLAUDE.md            rules and context for the AI coding agent (also a good proj
 - **Two users at once.** A browser keeps one session per site. Use a normal window for one user and a private (Incognito) window, or another browser, for the second. Logging in as someone else in the same profile replaces the first session.
 - **Cached values look stale.** The cache is Redis database **1** (the default connection, database 0, is not used for the cache). List keys: `docker compose exec redis redis-cli -n 1 --scan` (keys start with `laravel-database-laravel-cache-`). Clear it: `docker compose exec backend php artisan cache:clear`.
 - **HTTP 500 or "permission denied" for `storage/` or `bootstrap/cache`.** Files created as root inside the container are not writable by PHP-FPM. `docker compose restart backend` re-applies the ownership.
+- **The app does not open from a phone or another computer (`http://<your-ip>:8200`).** By design: the ports are bound to `127.0.0.1`, and the app would not work from another address anyway (CORS, Sanctum and the API URL are fixed to `localhost`). Use the same computer. Do not widen the binding to `0.0.0.0` while the example passwords are in use.
 - **Windows: the project path has a space.** Always quote it in PowerShell. Keep LF line endings (`.gitattributes` handles it). More Windows and Docker notes: [`docs/setup/windows-and-docker.md`](docs/setup/windows-and-docker.md).
 - **Uploads fail with a CORS or network error.** Nginx answers "413 body too large" itself, without CORS headers, so the browser shows a CORS error. Keep each file under 5 MB.
 
