@@ -100,7 +100,7 @@ cp .env.example .env
 cp backend/.env.example backend/.env
 ```
 
-- `.env` (root, read by Docker Compose): contains the ports and the database credentials. `DB_PASSWORD=change_me` and `DB_ROOT_PASSWORD=change_me_root` work as they are for a throwaway local run; if you want other values, set them **now**, before the first start (MySQL only applies them when its volume is first created). Do not use a `$` character in a value.
+- `.env` (root, read by Docker Compose): contains the ports and the database credentials. `DB_PASSWORD=change_me` and `DB_ROOT_PASSWORD=change_me_root` work as they are for a throwaway local run. **If you want other values, set them now, before the first `docker compose up`.** MySQL applies `DB_USERNAME` / `DB_PASSWORD` only on the first start with an empty volume; if you change them later, the backend fails with `SQLSTATE[HY000] [1045] Access denied` (fix: see [First-run troubleshooting](#first-run-troubleshooting); it deletes the data). Do not use a `$` character in a value.
 - `backend/.env` (Laravel): needs **no edits**. It already points at the Docker services (`DB_HOST=mysql`, `REDIS_HOST=redis`). `APP_KEY` is empty on purpose; step 5 fills it. The database user and password are *not* set here, Compose passes them from the root `.env`.
 - The frontend has no env file; Compose sets its API URL.
 
@@ -110,7 +110,7 @@ cp backend/.env.example backend/.env
 docker compose up -d --build
 ```
 
-The same command works in bash. The **first start takes roughly 5–10 minutes** (approximate; it depends on your connection): Docker downloads the images, builds the PHP image, and the `backend` and `frontend` containers install their dependencies (`composer install`, `npm install`) the first time they start. Later starts take seconds.
+The same command works in bash. The **first start takes roughly 5–10 minutes** (an approximate estimate, not a measured time; it depends on your connection and machine): Docker downloads the images, builds the PHP image, and the `backend` and `frontend` containers install their dependencies (`composer install`, `npm install`) the first time they start. Later starts take seconds.
 
 **4. Wait until it is ready**
 
@@ -147,6 +147,26 @@ This creates the database tables, the test users (below), six categories, 13 exa
 Open **http://localhost:8200**. You land on the login page. "Ready" looks like this: the login form with „Вход“ (Log in) enabled a moment after the page loads.
 
 Log in as one of the [test users](#test-users). The owner is asked for a code from an authenticator app; see below how to set it up.
+
+#### Running a second copy on the same machine
+
+`docker-compose.yml` pins the project name (`name: ai-tools-platform`). Docker names the volumes (database, `vendor`, `node_modules`) after the **project name, not the folder**. So a second clone in another folder uses the **same volumes** as your first copy: both would share one database, and `docker compose down -v` in either of them deletes the data of both.
+
+To run a second, independent copy, give it its own project name **before any `docker compose` command** in that window:
+
+```powershell
+# PowerShell
+$env:COMPOSE_PROJECT_NAME = "ai-tools-copy"
+```
+
+```bash
+# bash
+export COMPOSE_PROJECT_NAME=ai-tools-copy
+```
+
+- The variable lives only in that terminal. In PowerShell it stays set until you close the window, so **close it, or run `Remove-Item Env:COMPOSE_PROJECT_NAME`, before you work in the original folder**; otherwise the original folder's commands act on the copy's project. In bash use `unset COMPOSE_PROJECT_NAME`.
+- Check which project a window is using: `docker compose ls`, or `docker volume ls` (volume names start with the project name).
+- The copy needs different host ports too (8200, 8201 are fixed, see Prerequisites), so stop the other copy first (`docker compose stop` in its folder) rather than running both at once.
 
 ### Test users
 
@@ -198,7 +218,7 @@ docker compose exec backend php artisan key:generate   # only if backend/.env ha
 docker compose exec backend php artisan migrate --seed
 ```
 
-> **`down -v` deletes all data**: the MySQL database (users, tools, ratings, audit log) and the installed `vendor/` and `node_modules` volumes. Uploaded screenshots live in `backend/storage/app/public/` on your disk and are not removed by it. To reset only the data and keep the dependencies: `docker compose exec backend php artisan migrate:fresh --seed` (local only).
+> **`down -v` deletes the volumes of the project *name*, not of the folder.** The name is pinned to `ai-tools-platform` in `docker-compose.yml`, so running it in any clone deletes the data of every copy that uses that name (see [Running a second copy](#running-a-second-copy-on-the-same-machine)). It deletes all data: the MySQL database (users, tools, ratings, audit log) and the installed `vendor/` and `node_modules` volumes. Uploaded screenshots live in `backend/storage/app/public/` on your disk and are not removed by it. To reset only the data and keep the dependencies: `docker compose exec backend php artisan migrate:fresh --seed` (local only).
 
 ### First-run troubleshooting
 
@@ -207,8 +227,9 @@ docker compose exec backend php artisan migrate --seed
 | `port is already allocated` / `bind: address already in use` | Another program uses 8200, 8201 or 3307. Find it: `Get-NetTCPConnection -LocalPort 8200 -State Listen` (PowerShell) or `lsof -i :8200` (bash), then stop it. For 3307 you can instead set `MYSQL_HOST_PORT` in `.env`. 8200 and 8201 must be free. |
 | `Could not open input file: artisan`, `vendor/autoload.php` missing, or `composer install` still running | The backend is still installing dependencies on its first start. Wait for `ready to handle connections` in `docker compose logs backend`, then repeat the step. |
 | Page does not load on http://localhost:8200 | The frontend is still running `npm install` / starting: wait for `✓ Ready` in `docker compose logs frontend`. |
-| A container is not healthy / keeps restarting | `docker compose ps`, then `docker compose logs mysql` (first start takes up to ~30 s). If you changed `DB_PASSWORD` after the first start, MySQL still has the old one: `docker compose down -v` and start again (deletes data). |
-| `SQLSTATE … Access denied for user` | The password in `.env` differs from the one MySQL was created with (same cause as above). |
+| A container is not healthy / keeps restarting | `docker compose ps`, then `docker compose logs mysql` (first start takes up to ~30 s). If you changed `DB_PASSWORD` after the first start, see the next row. |
+| `SQLSTATE[HY000] [1045] Access denied for user` | MySQL sets `DB_USERNAME` / `DB_PASSWORD` only on the first start with an empty volume. The root `.env` now differs from what MySQL was created with. Easiest fix: put the old values back in `.env` and `docker compose up -d`. If the copy has no data you need: `docker compose down -v`, then `docker compose up -d --build` and the migrate step. **`down -v` deletes the data of every copy that shares the project name** (see [Running a second copy](#running-a-second-copy-on-the-same-machine)). Next time set the passwords before the first `up`. |
+| A second clone shows the first copy's data, or `down -v` in one wiped the other | Both use the pinned project name `ai-tools-platform`, so they share volumes. Use `COMPOSE_PROJECT_NAME` for the second copy: [Running a second copy](#running-a-second-copy-on-the-same-machine). |
 | The owner's code is rejected | See [Troubleshooting](#troubleshooting): TOTP depends on the clock. Also check the key has no typo and the app entry is *time-based*. |
 | Opening http://localhost:8201/api/tools in a browser tab gives `401` | Expected: the API only accepts a logged-in session from the app (the request needs an `Origin` header). Log in on http://localhost:8200 instead; to call the API by hand use DevTools, see [Troubleshooting](#troubleshooting). |
 | Everything is broken after a long sleep or Docker update | `docker compose down` then `docker compose up -d` (data is kept). |
@@ -386,6 +407,8 @@ CLAUDE.md            rules and context for the AI coding agent (also a good proj
   Without `credentials: "include"` (and the right origin) the cookie is not sent. Writes also need the `X-XSRF-TOKEN` header (copy the URL-decoded `XSRF-TOKEN` cookie value).
 - **A valid TOTP code is rejected.** TOTP depends on the clock. Compare `docker compose exec backend date -u` with your host's UTC time; after a laptop sleep WSL 2 can drift by minutes. Fix: `wsl --shutdown`, then restart Docker Desktop. Also, a code works once: after a successful login wait for the next code before using it again. If the owner is locked out completely, use the break-glass command in [Security](#security).
 - **`429 Too Many Requests` on login.** The login limit is 5 attempts per minute per email and IP (the Bulgarian message says how many seconds to wait). Wait a minute. The same limit applies to wrong 2FA codes.
+- **Two clones on one machine share data, or `COMPOSE_PROJECT_NAME` seems to act on the wrong copy.** The project name is pinned in `docker-compose.yml`; volumes follow the name, not the folder. See [Running a second copy](#running-a-second-copy-on-the-same-machine). A `$env:COMPOSE_PROJECT_NAME` set in PowerShell lasts until the window is closed: close it or `Remove-Item Env:COMPOSE_PROJECT_NAME`. Check with `docker compose ls`.
+- **`SQLSTATE[HY000] [1045] Access denied`.** The database password in the root `.env` changed after MySQL's first start. See [First-run troubleshooting](#first-run-troubleshooting).
 - **Two users at once.** A browser keeps one session per site. Use a normal window for one user and a private (Incognito) window, or another browser, for the second. Logging in as someone else in the same profile replaces the first session.
 - **Cached values look stale.** The cache is Redis database **1** (the default connection, database 0, is not used for the cache). List keys: `docker compose exec redis redis-cli -n 1 --scan` (keys start with `laravel-database-laravel-cache-`). Clear it: `docker compose exec backend php artisan cache:clear`.
 - **HTTP 500 or "permission denied" for `storage/` or `bootstrap/cache`.** Files created as root inside the container are not writable by PHP-FPM. `docker compose restart backend` re-applies the ownership.

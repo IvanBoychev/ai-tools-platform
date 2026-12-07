@@ -249,6 +249,11 @@ Read from Fortify v1.44.0 in the container and Laravel's `RequirePassword`, befo
 - **`docs/production.md` is a checklist, not a deployment recipe** (no production image exists). Items it could not test are marked untested (CSP, trusted proxies). New gap found while writing it: **there is no way to create the first owner in production** (the seeders refuse to run there); it is listed with the other gaps.
 - **Toast wording:** Carbon's "toasts do not receive focus" means a toast must not take focus on its own. Ours never does; it is only reachable by Alt+T. Not a deviation (decisions Stage 3b and the audit were reworded).
 
+### Backlog (Day 5, from the Stage 8 security review of Stage 1 and Stage 5b: no High, no Medium, three Low)
+- **L1: ports on all interfaces.** `docker-compose.yml` publishes MySQL (3307) and the app ports (8200, 8201) on every interface, and the example passwords are public. On a shared LAN someone could reach MySQL. Fix: bind to loopback (`"127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"`, same for 8200/8201) and optionally `${DB_PASSWORD:?…}`. Not done: it changes `docker-compose.yml`, so it needs the user's go-ahead.
+- **L2: passkeys limiter removed.** `fortify.limiters.passkeys` is gone; if `Features::passkeys()` is ever enabled, its guest routes would be unthrottled. Enable the limiter again together with the feature. The route-table test in `EnsureTwoFactorWhenRequiredTest` already fails when new Fortify routes appear.
+- **L3: `DB_DATABASE` has two sources** (root `.env` for MySQL, `backend/.env` for Laravel). Changing only one breaks the backend; Compose cannot export it (it would point `artisan test` at MySQL). Fix: document that both must match, or require the variables.
+
 ### Backlog (Day 5, from Stage 5)
 - **Merges found in the Stage 5 inventory (not done, conservative structure D9):** frontend error mapper, `isHandledGlobally`, `readPage`, `SECURITY_PATH`, `DELETED_AUTHOR`; backend limiter helper, `Tool::markPending`, comment rules, `isOwner` in `UserPolicy`; e2e `asRole`, `createPendingTool`, the 423 regex.
 - Move `app/tools/status-views.tsx` and `app/tools/pagination.tsx` (shared app-wide) to `app/ui/`.
