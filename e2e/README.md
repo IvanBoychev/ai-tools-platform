@@ -16,6 +16,10 @@ docker compose up -d
 docker compose exec backend php artisan db:seed
 ```
 
+## In CI
+
+The `e2e` job in `.github/workflows/ci.yml` (not a required check) runs the same suite on a Linux runner: `docker compose up -d --build`, migrate + seed, a warm-up of the dev server, then one `npx playwright test` (150 tests, no retries). The runner is the "host", so nothing differs from the Windows run. On failure the HTML report, traces and container logs are uploaded as the artifact `e2e-failure` (7 days; `.auth/` is never included). Re-running a failed job starts a fresh stack, so the login throttle and the TOTP replay wait are not a problem; do not add retries to the config. Decisions: `docs/decisions.md`, "Stage 6: e2e in CI".
+
 ## Run
 
 ```powershell
