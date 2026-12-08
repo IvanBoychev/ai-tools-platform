@@ -382,8 +382,9 @@ npx playwright test                 # about 7 minutes, ~150 tests
 |---|---|---|
 | `backend` | PHP 8.4, MySQL 8.4 and Redis 8 services, `pint --test`, `php artisan test` | yes |
 | `frontend` | Node 24: `npm ci`, lint, typecheck, `next build` | yes |
+| `e2e` | the Docker stack on the runner, migrate + seed, the full Playwright suite (150 tests, about 10 minutes); report and traces are uploaded when it fails | **no** (not yet) |
 
-`main` is protected by a ruleset: a pull request and both green checks are required, merges are merge commits. **The e2e suite does not run in CI yet** (it is on the backlog, see [`docs/decisions.md`](docs/decisions.md)); it is run locally before each merge.
+`main` is protected by a ruleset: a pull request and the two green required checks are required, merges are merge commits. `e2e` is informational for now; the criterion for making it required is in [`docs/decisions.md`](docs/decisions.md) (Day 5, Stage 6). It is still worth running locally before a merge.
 
 ## Project structure
 

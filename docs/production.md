@@ -119,7 +119,7 @@ These are known, accepted for the development setup and tracked in [`docs/decisi
 | No `X-Content-Type-Options: nosniff` on API JSON | a browser could sniff a response whose type was changed by a proxy | add it in Nginx for all locations |
 | Containers run as root (PHP-FPM workers run as `www-data`, but `artisan` and `composer` run as root; the entrypoint changes ownership of `storage/`) | a compromised process has more rights than needed | non-root user in the production images |
 | EXIF data is not stripped from uploaded screenshots | a photo could leak the location or the device | re-encode uploads on the server (strip metadata) |
-| e2e tests do not run in CI | regressions in browser flows are only caught locally | an `e2e` job with the Docker stack (Day 5 Stage 6) |
+| the `e2e` CI job is not a required check | a red browser test does not block a merge | make it required after 5 green runs in a row on `main` (`docs/decisions.md`, Day 5 Stage 6) |
 | `mlocati/php-extension-installer:latest` is not pinned in `docker/php/Dockerfile` | a build is not reproducible | pin a version or a digest |
 | No daily cap on comments per user (10 a minute allows about 14 400 a day) | one user can fill the table | a second `perHour` limit in the `comments` limiter |
 | Audit log retention | unbounded growth | a retention job or an export |
