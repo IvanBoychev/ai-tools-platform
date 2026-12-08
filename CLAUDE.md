@@ -66,6 +66,7 @@ npx playwright test                                                             
 ## Working rules
 - **Never run `php`, `composer`, `npm`, `node` or `mysql` on the host**; always `docker compose exec`. **One exception: `e2e/` (Playwright) runs `npm`/`npx` on the host** (browser origin must be `localhost:8200`); the stack must be up.
 - API JSON is **flat, not wrapped in `data`** (global `JsonResource::withoutWrapping()` in `AppServiceProvider`; `GET /api/user` → `{ id, name, email, role: { value, label } }`). Follow this for new resources. Paginated lists keep Laravel's `{ data, links, meta }`.
+- Prefer free GitHub services (Actions, Dependabot, code scanning) over local runs when they fit; locally run only targeted tests for the change. The full e2e suite runs in CI.
 - Never commit `.env` files; keep `.env.example` current. Never hardcode passwords, keys or tokens.
 - Before changing `docker-compose.yml` or a Dockerfile, briefly explain why.
 - Small steps; after each, give a verify command and the expected result.
